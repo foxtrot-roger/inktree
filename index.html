@@ -1698,6 +1698,9 @@
         return;
       }
 
+      targetCtx.lineCap = 'round';
+      targetCtx.lineJoin = 'round';
+
       const smoothPts = [{ x: pts[0].x, y: pts[0].y, p: pts[0].p }];
       for (let i = 1; i < pts.length - 1; i++) {
         const curr = pts[i];
@@ -1709,39 +1712,24 @@
           p: ((curr.p ?? 0.5) + (next.p ?? 0.5)) * 0.5,
         });
       }
-      smoothPts.push({ x: pts[pts.length - 1].x, y: pts[pts.length - 1].y, p: pts[pts.length - 1].p });
+      smoothPts.push({
+        x: pts[pts.length - 1].x,
+        y: pts[pts.length - 1].y,
+        p: pts[pts.length - 1].p,
+      });
 
-      const total = smoothPts.length;
-      const leftSide = [];
-      const rightSide = [];
-      const tempStroke = { ...stroke, points: smoothPts };
-
-      for (let i = 0; i < total; i++) {
+      for (let i = 1; i < smoothPts.length; i++) {
+        const prev = smoothPts[i - 1];
         const curr = smoothPts[i];
-        const prev = smoothPts[Math.max(0, i - 1)];
-        const next = smoothPts[Math.min(total - 1, i + 1)];
-        let dx = next.x - prev.x;
-        let dy = next.y - prev.y;
-        const len = Math.hypot(dx, dy);
-        if (len < 0.0001) { dx = 1; dy = 0; } else { dx /= len; dy /= len; }
-        const r = computePointRadius(tempStroke, i, total);
-        leftSide.push({ x: curr.x - dy * r, y: curr.y + dx * r });
-        rightSide.push({ x: curr.x + dy * r, y: curr.y - dx * r });
+        const pressure = curr.p ?? 0.5;
+
+        targetCtx.lineWidth = (0.25 + pressure * 1.35) * stroke.size;
+        targetCtx.beginPath();
+        targetCtx.moveTo(prev.x, prev.y);
+        targetCtx.lineTo(curr.x, curr.y);
+        targetCtx.stroke();
       }
 
-      targetCtx.beginPath();
-      targetCtx.moveTo(leftSide[0].x, leftSide[0].y);
-      for (let i = 1; i < total; i++) targetCtx.lineTo(leftSide[i].x, leftSide[i].y);
-      for (let i = total - 1; i >= 0; i--) targetCtx.lineTo(rightSide[i].x, rightSide[i].y);
-      targetCtx.closePath();
-      targetCtx.fill();
-
-      const rStart = computePointRadius(tempStroke, 0, total);
-      const rEnd = computePointRadius(tempStroke, total - 1, total);
-      targetCtx.beginPath();
-      targetCtx.arc(smoothPts[0].x, smoothPts[0].y, rStart, 0, Math.PI * 2);
-      targetCtx.arc(smoothPts[total - 1].x, smoothPts[total - 1].y, rEnd, 0, Math.PI * 2);
-      targetCtx.fill();
       targetCtx.restore();
     }
 
