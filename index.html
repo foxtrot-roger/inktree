@@ -206,68 +206,8 @@
   <!-- Main Workspace Area -->
   <main class="flex-1 relative flex flex-col h-full w-full overflow-hidden bg-slate-200/60">
 
-    <!-- Top Floating Header / Breadcrumb & Actions -->
-    <header class="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none gap-2">
-      <!-- Left: Expand Sidebar Button & Active Sketch Title -->
-      <div class="flex items-center gap-2 pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-2xl px-2.5 py-1.5 max-w-[46vw] sm:max-w-md">
-        <button id="btn-open-sidebar" title="Toggle Sidebar" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
-            <line x1="9" x2="9" y1="3" y2="21"></line>
-          </svg>
-        </button>
-        <div class="h-4 w-[1px] bg-slate-200"></div>
-        <div class="flex items-center gap-1.5 min-w-0 pr-1">
-          <span id="active-folder-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500 truncate max-w-[110px]">Root</span>
-          <span id="active-folder-sep" class="hidden sm:inline text-slate-300 text-xs">/</span>
-          <button id="btn-rename-active" title="Click to rename sketch" class="text-xs sm:text-sm font-semibold text-slate-800 hover:text-indigo-600 truncate transition text-left">
-            Welcome Sketch
-          </button>
-        </div>
-      </div>
-
-      <!-- Right: Undo / Redo / Grid Toggle / Raw Backup / Export -->
-      <div class="flex items-center gap-1 pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-2xl p-1.5">
-        <button id="btn-undo" title="Undo (Ctrl+Z)" disabled class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
-          </svg>
-        </button>
-        <button id="btn-redo" title="Redo (Ctrl+Y)" disabled class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/>
-          </svg>
-        </button>
-        <div class="h-4 w-[1px] bg-slate-200 mx-0.5"></div>
-        <button id="btn-toggle-grid" title="Toggle Dot Grid" class="p-2 rounded-xl text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
-            <circle cx="12" cy="5" r="1"/><circle cx="19" cy="5" r="1"/><circle cx="5" cy="5" r="1"/>
-            <circle cx="12" cy="19" r="1"/><circle cx="19" cy="19" r="1"/><circle cx="5" cy="19" r="1"/>
-          </svg>
-        </button>
-        <div class="h-4 w-[1px] bg-slate-200 mx-0.5"></div>
-        <button id="btn-backup-active-sketch" title="Backup Current Sketch (Raw JSON)" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14 2 14 8 20 8"/>
-            <path d="M12 18v-6"/>
-            <path d="m9 15 3 3 3-3"/>
-          </svg>
-        </button>
-        <button id="btn-open-export" title="Export Sketch to SVG, PNG, JPG, WEBP" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
-            <polyline points="16 6 12 2 8 6"/>
-            <line x1="12" x2="12" y1="2" y2="15"/>
-          </svg>
-          <span>Export</span>
-        </button>
-      </div>
-    </header>
-
     <!-- Infinite White Page Canvas Container -->
-    <div id="canvas-container" class="relative w-full h-full bg-white cursor-crosshair overflow-hidden">
+    <div id="canvas-container" class="absolutew-full h-full bg-white cursor-crosshair overflow-hidden">
       <canvas id="sketch-canvas" class="block w-full h-full"></canvas>
 
       <!-- Selection Contextual Floating Pill (appears when strokes are selected) -->
@@ -285,142 +225,15 @@
       </div>
     </div>
 
-    <!-- Bottom Floating Dock: Tools + Tool Configuration + Zoom HUD -->
-    <footer class="absolute bottom-3 left-3 right-3 z-20 flex flex-col md:flex-row items-center justify-between gap-2 pointer-events-none">
-
-      <!-- Left Spacer on Desktop for Balanced Centering -->
-      <div class="hidden xl:flex items-center gap-2 pointer-events-auto bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-3 py-2 text-[11px] text-slate-500 shadow-sm">
-        <span id="stylus-indicator" class="flex items-center gap-1.5 font-medium">
-          <span class="w-2 h-2 rounded-full bg-slate-300" id="stylus-dot"></span>
-          <span id="stylus-text">Ready (Stylus / Touch / Mouse)</span>
-        </span>
-      </div>
-
-      <!-- Center: Main Tool & Configuration Bar -->
-      <div class="pointer-events-auto flex flex-col items-center gap-1.5 max-w-full">
-        <!-- Expandable Tool Properties Popover Bar -->
-        <div id="tool-config-bar" class="bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs hidden">
-          <!-- Color Swatches -->
-          <div class="flex items-center gap-1.5" id="color-swatches">
-            <button data-color="#0f172a" class="color-swatch w-6 h-6 rounded-full bg-[#0f172a] ring-2 ring-offset-2 ring-indigo-500 transition transform hover:scale-110" title="Obsidian Black"></button>
-            <button data-color="#475569" class="color-swatch w-6 h-6 rounded-full bg-[#475569] transition transform hover:scale-110" title="Slate Gray"></button>
-            <button data-color="#ef4444" class="color-swatch w-6 h-6 rounded-full bg-[#ef4444] transition transform hover:scale-110" title="Crimson Red"></button>
-            <button data-color="#2563eb" class="color-swatch w-6 h-6 rounded-full bg-[#2563eb] transition transform hover:scale-110" title="Cobalt Blue"></button>
-            <button data-color="#10b981" class="color-swatch w-6 h-6 rounded-full bg-[#10b981] transition transform hover:scale-110" title="Emerald Green"></button>
-            <button data-color="#f59e0b" class="color-swatch w-6 h-6 rounded-full bg-[#f59e0b] transition transform hover:scale-110" title="Amber Gold"></button>
-            <label title="Custom Color" class="relative w-6 h-6 rounded-full overflow-hidden border border-slate-300 cursor-pointer hover:scale-110 transition flex items-center justify-center bg-gradient-to-tr from-pink-500 via-purple-500 to-cyan-400">
-              <input type="color" id="custom-color-picker" value="#0f172a" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
-            </label>
-          </div>
-
-          <div class="h-5 w-[1px] bg-slate-200 hidden sm:block"></div>
-
-          <!-- Thickness Slider with Live Dot Preview -->
-          <div class="flex items-center gap-2">
-            <span class="text-slate-500 font-medium">Size</span>
-            <div class="w-6 h-6 flex items-center justify-center">
-              <span id="size-preview-dot" class="rounded-full bg-slate-900 block transition-all" style="width: 6px; height: 6px;"></span>
-            </div>
-            <input type="range" id="slider-size" min="1" max="36" step="0.5" value="4" class="w-20 sm:w-24">
-            <span id="val-size" class="text-slate-700 font-mono text-[11px] w-7 text-right">4px</span>
-          </div>
-
-          <div class="h-5 w-[1px] bg-slate-200 hidden sm:block"></div>
-
-          <!-- Taper / Pressure Sensitivity Slider -->
-          <div class="flex items-center gap-2" title="Controls dynamic tip tapering & stylus pressure sensitivity">
-            <span class="text-slate-500 font-medium">Taper</span>
-            <input type="range" id="slider-taper" min="0" max="100" step="5" value="75" class="w-16 sm:w-20">
-            <span id="val-taper" class="text-slate-700 font-mono text-[11px] w-8 text-right">75%</span>
-          </div>
-
-          <!-- Opacity Slider -->
-          <div class="flex items-center gap-2">
-            <span class="text-slate-500 font-medium">Opacity</span>
-            <input type="range" id="slider-opacity" min="10" max="100" step="5" value="100" class="w-16 sm:w-20">
-            <span id="val-opacity" class="text-slate-700 font-mono text-[11px] w-8 text-right">100%</span>
-          </div>
-        </div>
-
-        <!-- Primary Tool Selector Bar -->
-        <div class="bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl p-1.5 flex items-center gap-1">
-          <button data-tool="pen" class="tool-btn active flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white shadow-xs transition" title="Pressure Pen (P)">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
-            </svg>
-            <span class="hidden sm:inline">Pen</span>
-          </button>
-
-          <button data-tool="highlighter" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Marker / Highlighter (M)">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m9 11-6 6v3h9l3-3"/>
-              <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
-            </svg>
-            <span class="hidden sm:inline">Marker</span>
-          </button>
-
-          <button data-tool="select" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Select & Move Strokes (V)">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>
-              <path d="m13 13 6 6"/>
-            </svg>
-            <span class="hidden sm:inline">Select</span>
-          </button>
-
-          <button data-tool="eraser" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Stroke Eraser (E)">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>
-              <path d="M22 21H7"/>
-              <path d="m5 11 9 9"/>
-            </svg>
-            <span class="hidden sm:inline">Eraser</span>
-          </button>
-
-          <button data-tool="hand" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Pan Canvas (H or Space+Drag)">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/>
-              <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/>
-              <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/>
-              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
-            </svg>
-            <span class="hidden sm:inline">Pan</span>
-          </button>
-
-          <div class="h-5 w-[1px] bg-slate-200 mx-0.5"></div>
-
-          <button id="btn-toggle-config" title="Toggle Tool Settings" class="p-2 rounded-xl text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="4" x2="20" y1="21" y2="21"/><line x1="4" x2="20" y1="14" y2="14"/><line x1="4" x2="20" y1="7" y2="7"/>
-              <circle cx="15" cy="14" r="2"/><circle cx="9" cy="7" r="2"/><circle cx="12" cy="21" r="2"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Right: Zoom Controls, Live Zoom Display & Zoom to See All Button -->
-      <div class="pointer-events-auto flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl p-1.5">
-        <button id="btn-zoom-out" title="Zoom Out" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>
-          </svg>
-        </button>
-        <button id="btn-zoom-reset" title="Reset Zoom to 100%" class="px-2 py-1.5 rounded-xl text-xs font-mono font-semibold text-slate-700 hover:bg-slate-100 min-w-[52px] text-center transition">
-          <span id="zoom-level-text">100%</span>
-        </button>
-        <button id="btn-zoom-in" title="Zoom In" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>
-          </svg>
-        </button>
-        <div class="h-5 w-[1px] bg-slate-200 mx-0.5"></div>
-        <button id="btn-zoom-fit" title="Zoom to See All Strokes" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
-          </svg>
-          <span>See All</span>
-        </button>
-      </div>
+    <div style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: #4f46e5; display: flex; flex-direction: column;">
+      <div id="header-bar">HHH</div>
+      <div id="empty" style="flex: 1;"></div>
+      <div id="footer-bar">FFF</div>
+      
     </div>
+
+    <!-- paste back original here -->
+
   </main>
 
   <!-- Custom Modal Dialog (Rename, Move, Delete Confirmation, Restore) -->
