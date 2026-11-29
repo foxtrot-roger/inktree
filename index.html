@@ -1,0 +1,3200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>InkTree Studio — Pressure-Sensitive Vector Sketchbook</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Inter', sans-serif;
+    }
+    #canvas-container {
+      touch-action: none; /* Crucial for custom multi-touch pinch/pan & stylus pointer events */
+    }
+    /* Custom subtle scrollbars for sidebar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.6);
+    }
+    /* Range input styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #4f46e5;
+      margin-top: -5px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    .drop-target-active {
+      background-color: #e0e7ff !important;
+      outline: 2px dashed #4f46e5;
+      outline-offset: -2px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 flex h-screen w-screen overflow-hidden">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 hidden lg:hidden transition-opacity"></div>
+
+  <!-- Left Collapsible Organization Sidebar -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-slate-50 border-r border-slate-200/90 flex flex-col transition-all duration-200 ease-out shadow-xl lg:shadow-none shrink-0">
+    <!-- Sidebar Header -->
+    <div class="h-14 px-4 border-b border-slate-200/80 flex items-center justify-between bg-white/80 backdrop-blur">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-600/20">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+            <path d="M2 2l7.586 7.586"></path>
+            <circle cx="11" cy="11" r="2"></circle>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-none">InkTree Studio</h1>
+          <span class="text-[11px] text-slate-400 font-medium">Vector Sketchbook</span>
+        </div>
+      </div>
+      <button id="btn-close-sidebar" title="Collapse Sidebar" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+          <line x1="9" x2="9" y1="3" y2="21"></line>
+          <path d="m15 15-3-3 3-3"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Tree Toolbar (New Sketch / New Folder) -->
+    <div class="px-3 py-2.5 border-b border-slate-200/70 flex items-center justify-between gap-1.5 bg-slate-50/70">
+      <button id="btn-new-sketch" class="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-semibold shadow-xs transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+        New Sketch
+      </button>
+      <button id="btn-new-folder" title="New Folder" class="flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200/90 text-slate-700 text-xs font-medium shadow-2xs transition">
+        <svg class="w-3.5 h-3.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path>
+          <line x1="12" x2="12" y1="10" y2="16"></line>
+          <line x1="9" x2="15" y1="13" y2="13"></line>
+        </svg>
+        Folder
+      </button>
+    </div>
+
+    <!-- Root Dropzone Header -->
+    <div id="tree-root-dropzone" class="px-3 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between rounded-lg mx-1 transition">
+      <span>Workspace Explorer</span>
+      <span id="tree-count" class="text-[10px] bg-slate-200/70 text-slate-500 px-1.5 py-0.5 rounded-full">0</span>
+    </div>
+
+    <!-- Hierarchical Folder & Sketch Tree Container -->
+    <div id="tree-container" class="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
+      <!-- Populated dynamically via JS -->
+    </div>
+
+    <!-- Sidebar Footer: Palm Rejection, Backup/Restore & Storage Status -->
+    <div class="p-3 border-t border-slate-200/80 bg-white/80 space-y-2.5 text-xs">
+      <label class="flex items-center justify-between cursor-pointer group">
+        <span class="flex items-center gap-2 text-slate-600 font-medium group-hover:text-slate-900">
+          <svg class="w-4 h-4 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/>
+            <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/>
+            <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/>
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+          </svg>
+          Touch Draw (No Stylus)
+        </span>
+        <input type="checkbox" id="toggle-touch-draw" checked class="sr-only peer">
+        <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600 relative"></div>
+      </label>
+
+      <!-- Workspace Raw Backup & Restore Actions -->
+      <div class="grid grid-cols-2 gap-1.5 pt-1">
+        <button id="btn-backup-workspace" title="Download full workspace raw JSON backup" class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 active:scale-[0.98] text-slate-700 font-semibold text-[11px] transition">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" x2="12" y1="15" y2="3"/>
+          </svg>
+          Backup All
+        </button>
+        <button id="btn-restore-workspace" title="Restore workspace, folder, or sketch from JSON" class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 active:scale-[0.98] text-slate-700 font-semibold text-[11px] transition">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" x2="12" y1="3" y2="15"/>
+          </svg>
+          Restore
+        </button>
+        <input type="file" id="restore-file-input" accept=".json,.inktree.json,application/json" class="hidden" />
+      </div>
+
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-100">
+        <span id="db-status" class="flex items-center gap-1.5 text-emerald-600 font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+          Saved to LocalDB
+        </span>
+        <span>IndexedDB</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace Area -->
+  <main class="flex-1 relative flex flex-col h-full w-full overflow-hidden bg-slate-200/60">
+
+    <!-- Top Floating Header / Breadcrumb & Actions -->
+    <header class="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none gap-2">
+      <!-- Left: Expand Sidebar Button & Active Sketch Title -->
+      <div class="flex items-center gap-2 pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-2xl px-2.5 py-1.5 max-w-[46vw] sm:max-w-md">
+        <button id="btn-open-sidebar" title="Toggle Sidebar" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+            <line x1="9" x2="9" y1="3" y2="21"></line>
+          </svg>
+        </button>
+        <div class="h-4 w-[1px] bg-slate-200"></div>
+        <div class="flex items-center gap-1.5 min-w-0 pr-1">
+          <span id="active-folder-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500 truncate max-w-[110px]">Root</span>
+          <span id="active-folder-sep" class="hidden sm:inline text-slate-300 text-xs">/</span>
+          <button id="btn-rename-active" title="Click to rename sketch" class="text-xs sm:text-sm font-semibold text-slate-800 hover:text-indigo-600 truncate transition text-left">
+            Welcome Sketch
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Undo / Redo / Grid Toggle / Raw Backup / Export -->
+      <div class="flex items-center gap-1 pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-2xl p-1.5">
+        <button id="btn-undo" title="Undo (Ctrl+Z)" disabled class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+          </svg>
+        </button>
+        <button id="btn-redo" title="Redo (Ctrl+Y)" disabled class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/>
+          </svg>
+        </button>
+        <div class="h-4 w-[1px] bg-slate-200 mx-0.5"></div>
+        <button id="btn-toggle-grid" title="Toggle Dot Grid" class="p-2 rounded-xl text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
+            <circle cx="12" cy="5" r="1"/><circle cx="19" cy="5" r="1"/><circle cx="5" cy="5" r="1"/>
+            <circle cx="12" cy="19" r="1"/><circle cx="19" cy="19" r="1"/><circle cx="5" cy="19" r="1"/>
+          </svg>
+        </button>
+        <div class="h-4 w-[1px] bg-slate-200 mx-0.5"></div>
+        <button id="btn-backup-active-sketch" title="Backup Current Sketch (Raw JSON)" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M12 18v-6"/>
+            <path d="m9 15 3 3 3-3"/>
+          </svg>
+        </button>
+        <button id="btn-open-export" title="Export Sketch to SVG, PNG, JPG, WEBP" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+            <polyline points="16 6 12 2 8 6"/>
+            <line x1="12" x2="12" y1="2" y2="15"/>
+          </svg>
+          <span>Export</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Infinite White Page Canvas Container -->
+    <div id="canvas-container" class="relative w-full h-full bg-white cursor-crosshair overflow-hidden">
+      <canvas id="sketch-canvas" class="block w-full h-full"></canvas>
+
+      <!-- Selection Contextual Floating Pill (appears when strokes are selected) -->
+      <div id="selection-actions" class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-20 bg-slate-900 text-white px-3 py-1.5 rounded-full shadow-lg flex items-center gap-3 text-xs font-medium animate-fade-in">
+        <span id="selection-count">1 stroke selected</span>
+        <div class="h-3.5 w-[1px] bg-slate-700"></div>
+        <button id="btn-duplicate-selection" class="hover:text-indigo-300 flex items-center gap-1 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Duplicate
+        </button>
+        <button id="btn-delete-selection" class="text-rose-400 hover:text-rose-300 flex items-center gap-1 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          Delete
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Floating Dock: Tools + Tool Configuration + Zoom HUD -->
+    <div class="absolute bottom-3 left-3 right-3 z-20 flex flex-col md:flex-row items-center justify-between gap-2 pointer-events-none">
+
+      <!-- Left Spacer on Desktop for Balanced Centering -->
+      <div class="hidden xl:flex items-center gap-2 pointer-events-auto bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-3 py-2 text-[11px] text-slate-500 shadow-sm">
+        <span id="stylus-indicator" class="flex items-center gap-1.5 font-medium">
+          <span class="w-2 h-2 rounded-full bg-slate-300" id="stylus-dot"></span>
+          <span id="stylus-text">Ready (Stylus / Touch / Mouse)</span>
+        </span>
+      </div>
+
+      <!-- Center: Main Tool & Configuration Bar -->
+      <div class="pointer-events-auto flex flex-col items-center gap-1.5 max-w-full">
+        <!-- Expandable Tool Properties Popover Bar -->
+        <div id="tool-config-bar" class="bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs">
+          <!-- Color Swatches -->
+          <div class="flex items-center gap-1.5" id="color-swatches">
+            <button data-color="#0f172a" class="color-swatch w-6 h-6 rounded-full bg-[#0f172a] ring-2 ring-offset-2 ring-indigo-500 transition transform hover:scale-110" title="Obsidian Black"></button>
+            <button data-color="#475569" class="color-swatch w-6 h-6 rounded-full bg-[#475569] transition transform hover:scale-110" title="Slate Gray"></button>
+            <button data-color="#ef4444" class="color-swatch w-6 h-6 rounded-full bg-[#ef4444] transition transform hover:scale-110" title="Crimson Red"></button>
+            <button data-color="#2563eb" class="color-swatch w-6 h-6 rounded-full bg-[#2563eb] transition transform hover:scale-110" title="Cobalt Blue"></button>
+            <button data-color="#10b981" class="color-swatch w-6 h-6 rounded-full bg-[#10b981] transition transform hover:scale-110" title="Emerald Green"></button>
+            <button data-color="#f59e0b" class="color-swatch w-6 h-6 rounded-full bg-[#f59e0b] transition transform hover:scale-110" title="Amber Gold"></button>
+            <label title="Custom Color" class="relative w-6 h-6 rounded-full overflow-hidden border border-slate-300 cursor-pointer hover:scale-110 transition flex items-center justify-center bg-gradient-to-tr from-pink-500 via-purple-500 to-cyan-400">
+              <input type="color" id="custom-color-picker" value="#0f172a" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+            </label>
+          </div>
+
+          <div class="h-5 w-[1px] bg-slate-200 hidden sm:block"></div>
+
+          <!-- Thickness Slider with Live Dot Preview -->
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500 font-medium">Size</span>
+            <div class="w-6 h-6 flex items-center justify-center">
+              <span id="size-preview-dot" class="rounded-full bg-slate-900 block transition-all" style="width: 6px; height: 6px;"></span>
+            </div>
+            <input type="range" id="slider-size" min="1" max="36" step="0.5" value="4" class="w-20 sm:w-24">
+            <span id="val-size" class="text-slate-700 font-mono text-[11px] w-7 text-right">4px</span>
+          </div>
+
+          <div class="h-5 w-[1px] bg-slate-200 hidden sm:block"></div>
+
+          <!-- Taper / Pressure Sensitivity Slider -->
+          <div class="flex items-center gap-2" title="Controls dynamic tip tapering & stylus pressure sensitivity">
+            <span class="text-slate-500 font-medium">Taper</span>
+            <input type="range" id="slider-taper" min="0" max="100" step="5" value="75" class="w-16 sm:w-20">
+            <span id="val-taper" class="text-slate-700 font-mono text-[11px] w-8 text-right">75%</span>
+          </div>
+
+          <!-- Opacity Slider -->
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500 font-medium">Opacity</span>
+            <input type="range" id="slider-opacity" min="10" max="100" step="5" value="100" class="w-16 sm:w-20">
+            <span id="val-opacity" class="text-slate-700 font-mono text-[11px] w-8 text-right">100%</span>
+          </div>
+        </div>
+
+        <!-- Primary Tool Selector Bar -->
+        <div class="bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl p-1.5 flex items-center gap-1">
+          <button data-tool="pen" class="tool-btn active flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white shadow-xs transition" title="Pressure Pen (P)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+            </svg>
+            <span class="hidden sm:inline">Pen</span>
+          </button>
+
+          <button data-tool="highlighter" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Marker / Highlighter (M)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m9 11-6 6v3h9l3-3"/>
+              <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+            </svg>
+            <span class="hidden sm:inline">Marker</span>
+          </button>
+
+          <button data-tool="select" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Select & Move Strokes (V)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>
+              <path d="m13 13 6 6"/>
+            </svg>
+            <span class="hidden sm:inline">Select</span>
+          </button>
+
+          <button data-tool="eraser" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Stroke Eraser (E)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>
+              <path d="M22 21H7"/>
+              <path d="m5 11 9 9"/>
+            </svg>
+            <span class="hidden sm:inline">Eraser</span>
+          </button>
+
+          <button data-tool="hand" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Pan Canvas (H or Space+Drag)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/>
+              <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/>
+              <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/>
+              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+            </svg>
+            <span class="hidden sm:inline">Pan</span>
+          </button>
+
+          <div class="h-5 w-[1px] bg-slate-200 mx-0.5"></div>
+
+          <button id="btn-toggle-config" title="Toggle Tool Settings" class="p-2 rounded-xl text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" x2="20" y1="21" y2="21"/><line x1="4" x2="20" y1="14" y2="14"/><line x1="4" x2="20" y1="7" y2="7"/>
+              <circle cx="15" cy="14" r="2"/><circle cx="9" cy="7" r="2"/><circle cx="12" cy="21" r="2"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Zoom Controls, Live Zoom Display & Zoom to See All Button -->
+      <div class="pointer-events-auto flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl p-1.5">
+        <button id="btn-zoom-out" title="Zoom Out" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>
+          </svg>
+        </button>
+        <button id="btn-zoom-reset" title="Reset Zoom to 100%" class="px-2 py-1.5 rounded-xl text-xs font-mono font-semibold text-slate-700 hover:bg-slate-100 min-w-[52px] text-center transition">
+          <span id="zoom-level-text">100%</span>
+        </button>
+        <button id="btn-zoom-in" title="Zoom In" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>
+          </svg>
+        </button>
+        <div class="h-5 w-[1px] bg-slate-200 mx-0.5"></div>
+        <button id="btn-zoom-fit" title="Zoom to See All Strokes" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
+          </svg>
+          <span>See All</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Custom Modal Dialog (Rename, Move, Delete Confirmation, Restore) -->
+  <div id="modal-overlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden transform transition-all">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="text-sm font-bold text-slate-900">Modal Title</h3>
+        <button id="modal-close-x" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 text-sm text-slate-600 space-y-3">
+        <!-- Dynamic modal content -->
+      </div>
+      <div id="modal-footer" class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button id="modal-cancel" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition">Cancel</button>
+        <button id="modal-confirm" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Sketch Modal (SVG, PNG, JPG, WEBP) -->
+  <div id="export-modal-overlay" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" x2="12" y1="2" y2="15"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Export Sketch</h3>
+            <p id="export-sketch-subtitle" class="text-[11px] text-slate-500 truncate max-w-xs">Vector & High-Resolution Raster Export</p>
+          </div>
+        </div>
+        <button id="export-modal-close" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-5">
+        <!-- Left: Live Preview Box -->
+        <div class="md:col-span-6 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>Preview</span>
+            <span id="export-dimensions-badge" class="font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">800 × 600 px</span>
+          </div>
+          <div id="export-preview-stage" class="relative flex-1 min-h-[210px] rounded-2xl border border-slate-200 overflow-hidden flex items-center justify-center p-3" style="background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 12px 12px; background-color: #f8fafc;">
+            <img id="export-preview-img" alt="Export preview" class="max-w-full max-h-[220px] object-contain rounded-lg shadow-sm border border-slate-200/70 transition-all" />
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span id="export-stroke-count">0 strokes</span>
+            <span id="export-format-hint">Scalable Vector Graphics</span>
+          </div>
+        </div>
+
+        <!-- Right: Export Configuration Controls -->
+        <div class="md:col-span-6 space-y-4 text-xs">
+          <!-- Format Selector -->
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1.5">Format</label>
+            <div class="grid grid-cols-4 gap-1.5" id="export-format-group">
+              <button type="button" data-format="svg" class="export-fmt-btn active py-2 px-2 rounded-xl border font-bold text-center transition bg-indigo-600 text-white border-indigo-600 shadow-2xs">SVG</button>
+              <button type="button" data-format="png" class="export-fmt-btn py-2 px-2 rounded-xl border font-semibold text-center transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50">PNG</button>
+              <button type="button" data-format="jpg" class="export-fmt-btn py-2 px-2 rounded-xl border font-semibold text-center transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50">JPG</button>
+              <button type="button" data-format="webp" class="export-fmt-btn py-2 px-2 rounded-xl border font-semibold text-center transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50">WEBP</button>
+            </div>
+          </div>
+
+          <!-- Export Bounds -->
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1.5">Area / Bounds</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-bounds="fit" class="export-bounds-btn active py-2 px-2.5 rounded-xl border font-semibold text-center transition bg-indigo-50 text-indigo-700 border-indigo-200">Fit to Artwork</button>
+              <button type="button" data-bounds="viewport" class="export-bounds-btn py-2 px-2.5 rounded-xl border font-medium text-center transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Current View</button>
+            </div>
+          </div>
+
+          <!-- Background Option -->
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1.5">Background</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-bg="white" id="btn-bg-white" class="export-bg-btn active py-2 px-2.5 rounded-xl border font-semibold text-center transition bg-indigo-50 text-indigo-700 border-indigo-200">Solid White</button>
+              <button type="button" data-bg="transparent" id="btn-bg-transparent" class="export-bg-btn py-2 px-2.5 rounded-xl border font-medium text-center transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Transparent</button>
+            </div>
+          </div>
+
+          <!-- Padding & Scale Row -->
+          <div class="grid grid-cols-2 gap-3">
+            <div id="export-padding-wrap">
+              <label class="block font-semibold text-slate-700 mb-1.5">Padding</label>
+              <select id="export-padding" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium outline-none focus:border-indigo-500">
+                <option value="0">0 px (Tight)</option>
+                <option value="24">24 px</option>
+                <option value="48" selected>48 px</option>
+                <option value="96">96 px</option>
+              </select>
+            </div>
+
+            <div id="export-scale-wrap" class="opacity-45 pointer-events-none">
+              <label class="block font-semibold text-slate-700 mb-1.5">Raster Scale</label>
+              <select id="export-scale" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium outline-none focus:border-indigo-500">
+                <option value="1">1x (Standard)</option>
+                <option value="2" selected>2x (Retina)</option>
+                <option value="3">3x (Print HD)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- JPG Quality Slider (shown only for JPG/WEBP) -->
+          <div id="export-quality-wrap" class="hidden">
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-700">Compression Quality</label>
+              <span id="export-quality-val" class="font-mono text-[11px] text-slate-600">92%</span>
+            </div>
+            <input type="range" id="export-quality" min="50" max="100" step="2" value="92" class="w-full">
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button id="btn-export-raw-from-modal" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Raw JSON Backup
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="export-modal-cancel" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition">Cancel</button>
+          <button id="btn-download-export" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white shadow-sm transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span id="btn-download-export-label">Download SVG</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg">
+    Notification
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * INKTREE STUDIO — ARCHITECTURE & IMPLEMENTATION
+     * ============================================================================
+     * 1. IndexedDB Persistence Layer (`InkTreeDB`)
+     * 2. Hierarchical Tree State & CRUD/Move Operations
+     * 3. Pressure-Sensitive Variable-Width Vector Stroke Engine
+     * 4. Multi-Touch Pinch/Pan & Smooth Camera Viewport Controller
+     * 5. Selection, Marquee/Hit-Test, Move Transform & Eraser Tools
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. INDEXEDDB PERSISTENCE LAYER
+    // ----------------------------------------------------------------------------
+    class InkTreeDB {
+      constructor(dbName = 'InkTreeStudioDB', version = 1) {
+        this.dbName = dbName;
+        this.version = version;
+        this.db = null;
+      }
+
+      async open() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(this.dbName, this.version);
+
+          request.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            // Store tree nodes (folders & sketch metadata)
+            if (!db.objectStoreNames.contains('nodes')) {
+              db.createObjectStore('nodes', { keyPath: 'id' });
+            }
+            // Store heavy stroke arrays separately keyed by sketchId
+            if (!db.objectStoreNames.contains('sketches')) {
+              db.createObjectStore('sketches', { keyPath: 'id' });
+            }
+            // Store app settings (last active sketch, preferences)
+            if (!db.objectStoreNames.contains('meta')) {
+              db.createObjectStore('meta', { keyPath: 'key' });
+            }
+          };
+
+          request.onsuccess = (e) => {
+            this.db = e.target.result;
+            resolve(this.db);
+          };
+
+          request.onerror = (e) => reject(e.target.error);
+        });
+      }
+
+      async getAllNodes() {
+        return this._tx('nodes', 'readonly', (store) => store.getAll());
+      }
+
+      async putNode(node) {
+        return this._tx('nodes', 'readwrite', (store) => store.put(node));
+      }
+
+      async deleteNode(id) {
+        return this._tx('nodes', 'readwrite', (store) => store.delete(id));
+      }
+
+      async getSketchData(id) {
+        const res = await this._tx('sketches', 'readonly', (store) => store.get(id));
+        return res ? res.strokes : [];
+      }
+
+      async putSketchData(id, strokes) {
+        return this._tx('sketches', 'readwrite', (store) => store.put({ id, strokes, updatedAt: Date.now() }));
+      }
+
+      async deleteSketchData(id) {
+        return this._tx('sketches', 'readwrite', (store) => store.delete(id));
+      }
+
+      async getMeta(key) {
+        const res = await this._tx('meta', 'readonly', (store) => store.get(key));
+        return res ? res.value : null;
+      }
+
+      async setMeta(key, value) {
+        return this._tx('meta', 'readwrite', (store) => store.put({ key, value }));
+      }
+
+      _tx(storeName, mode, op) {
+        return new Promise((resolve, reject) => {
+          const tx = this.db.transaction(storeName, mode);
+          const store = tx.objectStore(storeName);
+          const req = op(store);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 2. APPLICATION STATE & HELPERS
+    // ----------------------------------------------------------------------------
+    const db = new InkTreeDB();
+
+    const state = {
+      nodes: [], // { id, type: 'folder'|'sketch', name, parentId: string|null, expanded?: boolean, order: number, createdAt }
+      activeSketchId: null,
+      selectedFolderId: null, // Target folder for new items
+      strokes: [], // Array of stroke objects for active sketch
+      undoStack: [],
+      redoStack: [],
+
+      // Tool & Brush configuration
+      tool: 'pen', // 'pen' | 'highlighter' | 'select' | 'eraser' | 'hand'
+      color: '#0f172a',
+      size: 4,
+      taper: 75, // 0 to 100
+      opacity: 100, // 10 to 100
+      allowTouchDraw: true,
+      showGrid: true,
+
+      // Viewport camera transform (world -> screen: screenX = worldX * zoom + panX)
+      camera: {
+        panX: 0,
+        panY: 0,
+        zoom: 1,
+      },
+      cameraAnim: null, // Smooth transition target for Zoom to Fit
+
+      // Active drawing / interaction state
+      isDrawing: false,
+      currentStroke: null,
+      activePointers: new Map(), // pointerId -> { x, y, pointerType }
+      pinchState: null, // { initialDist, initialZoom, initialMidWorld, initialPan }
+      isPanning: false,
+      panStart: { x: 0, y: 0 },
+      spacePressed: false,
+
+      // Selection tool state
+      selectedStrokeIds: new Set(),
+      selectionDrag: null, // { mode: 'move'|'marquee', startWorld, lastWorld, currentWorld }
+      hoveredStrokeId: null,
+    };
+
+    const uid = () => 'id_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+
+    function setSaveStatus(status) {
+      const el = document.getElementById('db-status');
+      if (!el) return;
+      if (status === 'saving') {
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse inline-block"></span> Saving...`;
+        el.className = 'flex items-center gap-1.5 text-amber-600 font-medium';
+      } else {
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Saved to LocalDB`;
+        el.className = 'flex items-center gap-1.5 text-emerald-600 font-medium';
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 3. STARTER DATA SEEDING & TREE OPERATIONS
+    // ----------------------------------------------------------------------------
+    async function seedStarterDataIfEmpty() {
+      const existing = await db.getAllNodes();
+      if (existing && existing.length > 0) {
+        state.nodes = existing;
+        return;
+      }
+
+      const folderId = uid();
+      const welcomeSketchId = uid();
+      const wireframesSketchId = uid();
+
+      const folderNode = {
+        id: folderId,
+        type: 'folder',
+        name: 'My Projects',
+        parentId: null,
+        expanded: true,
+        order: 0,
+        createdAt: Date.now()
+      };
+
+      const welcomeSketch = {
+        id: welcomeSketchId,
+        type: 'sketch',
+        name: 'Welcome & Pressure Demo',
+        parentId: folderId,
+        order: 0,
+        createdAt: Date.now()
+      };
+
+      const notesSketch = {
+        id: wireframesSketchId,
+        type: 'sketch',
+        name: 'Quick Ideation Pad',
+        parentId: null,
+        order: 1,
+        createdAt: Date.now()
+      };
+
+      // Generate a smooth calligraphic wave & welcoming vector artwork
+      const demoStrokes = createWelcomeArtwork();
+
+      await db.putNode(folderNode);
+      await db.putNode(welcomeSketch);
+      await db.putNode(notesSketch);
+      await db.putSketchData(welcomeSketchId, demoStrokes);
+      await db.putSketchData(wireframesSketchId, []);
+      await db.setMeta('activeSketchId', welcomeSketchId);
+
+      state.nodes = [folderNode, welcomeSketch, notesSketch];
+      state.activeSketchId = welcomeSketchId;
+    }
+
+    function createWelcomeArtwork() {
+      // Creates an expressive, pressure-varied calligraphic curve + sample shapes
+      const strokes = [];
+
+      // 1. Expressive variable-pressure wave curve
+      const wavePoints = [];
+      const steps = 90;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = -220 + t * 440;
+        const y = Math.sin(t * Math.PI * 2.5) * 55 - 20;
+        // Simulate organic stylus pressure swell in middle
+        const pressure = 0.15 + 0.85 * Math.sin(t * Math.PI);
+        wavePoints.push({ x, y, p: pressure });
+      }
+      strokes.push({
+        id: uid(),
+        tool: 'pen',
+        color: '#4f46e5',
+        size: 9,
+        taper: 85,
+        opacity: 1,
+        points: wavePoints
+      });
+
+      // 2. Highlighter accent stroke underneath
+      const hlPoints = [];
+      for (let i = 0; i <= 30; i++) {
+        const t = i / 30;
+        hlPoints.push({
+          x: -180 + t * 360,
+          y: 65 + Math.sin(t * Math.PI) * 8,
+          p: 0.7
+        });
+      }
+      strokes.push({
+        id: uid(),
+        tool: 'highlighter',
+        color: '#f59e0b',
+        size: 22,
+        taper: 15,
+        opacity: 0.35,
+        points: hlPoints
+      });
+
+      // 3. Hand-drawn loop/star accent
+      const loopPoints = [];
+      for (let i = 0; i <= 60; i++) {
+        const a = (i / 60) * Math.PI * 2;
+        const r = 34 + Math.cos(a * 5) * 12;
+        loopPoints.push({
+          x: 195 + Math.cos(a) * r,
+          y: -85 + Math.sin(a) * r,
+          p: 0.25 + 0.65 * Math.sin((i / 60) * Math.PI)
+        });
+      }
+      strokes.push({
+        id: uid(),
+        tool: 'pen',
+        color: '#10b981',
+        size: 5,
+        taper: 80,
+        opacity: 1,
+        points: loopPoints
+      });
+
+      return strokes;
+    }
+
+    // ----------------------------------------------------------------------------
+    // 4. SIDEBAR TREE RENDERING, CRUD & DRAG/DROP MOVE
+    // ----------------------------------------------------------------------------
+    function renderTree() {
+      const container = document.getElementById('tree-container');
+      const countBadge = document.getElementById('tree-count');
+      container.innerHTML = '';
+      countBadge.textContent = state.nodes.length;
+
+      const buildBranch = (parentId, depth) => {
+        const children = state.nodes
+          .filter(n => n.parentId === parentId)
+          .sort((a, b) => {
+            if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
+            return (a.order || 0) - (b.order || 0);
+          });
+
+        children.forEach(node => {
+          const isFolder = node.type === 'folder';
+          const isActive = !isFolder && node.id === state.activeSketchId;
+          const isSelectedFolder = isFolder && node.id === state.selectedFolderId;
+
+          const row = document.createElement('div');
+          row.className = `group flex items-center justify-between rounded-xl px-2 py-1.5 text-xs cursor-pointer transition select-none ${
+            isActive
+              ? 'bg-indigo-600 text-white font-semibold shadow-xs'
+              : isSelectedFolder
+              ? 'bg-indigo-50/90 text-indigo-900 font-medium'
+              : 'text-slate-700 hover:bg-slate-200/60'
+          }`;
+          row.style.paddingLeft = `${depth * 14 + 8}px`;
+          row.draggable = true;
+          row.dataset.nodeId = node.id;
+          row.dataset.nodeType = node.type;
+
+          // Drag & Drop handlers for moving items
+          row.addEventListener('dragstart', (e) => {
+            e.stopPropagation();
+            e.dataTransfer.setData('text/plain', node.id);
+            e.dataTransfer.effectAllowed = 'move';
+            row.classList.add('opacity-50');
+          });
+          row.addEventListener('dragend', () => {
+            row.classList.remove('opacity-50');
+            document.querySelectorAll('.drop-target-active').forEach(el => el.classList.remove('drop-target-active'));
+          });
+
+          if (isFolder) {
+            row.addEventListener('dragover', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              row.classList.add('drop-target-active');
+            });
+            row.addEventListener('dragleave', () => {
+              row.classList.remove('drop-target-active');
+            });
+            row.addEventListener('drop', async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              row.classList.remove('drop-target-active');
+              const draggedId = e.dataTransfer.getData('text/plain');
+              if (draggedId && draggedId !== node.id) {
+                await moveNodeToFolder(draggedId, node.id);
+              }
+            });
+          }
+
+          // Left icon & label
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-1.5 min-w-0 flex-1';
+
+          if (isFolder) {
+            const chevron = document.createElement('span');
+            chevron.className = `w-4 h-4 flex items-center justify-center transition-transform ${node.expanded ? 'rotate-90' : ''}`;
+            chevron.innerHTML = `<svg class="w-3 h-3 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>`;
+            left.appendChild(chevron);
+
+            const folderIcon = document.createElement('span');
+            folderIcon.innerHTML = node.expanded
+              ? `<svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M19.5 21a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3V18a3 3 0 0 0 3 3h15ZM1.5 10.146V6a3 3 0 0 1 3-3h5.379a2.25 2.25 0 0 1 1.59.659l2.122 2.121c.14.141.331.22.53.22H19.5a3 3 0 0 1 3 3v1.146A4.483 4.483 0 0 0 19.5 9h-15a4.483 4.483 0 0 0-3 1.146Z"/></svg>`
+              : `<svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M19.5 21a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3h-5.379a.75.75 0 0 1-.53-.22L11.47 3.66A2.25 2.25 0 0 0 9.879 3H4.5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h15Z"/></svg>`;
+            left.appendChild(folderIcon);
+          } else {
+            const docIcon = document.createElement('span');
+            docIcon.className = 'ml-4 shrink-0';
+            docIcon.innerHTML = `<svg class="w-3.5 h-3.5 ${isActive ? 'text-indigo-200' : 'text-slate-400'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>`;
+            left.appendChild(docIcon);
+          }
+
+          const titleSpan = document.createElement('span');
+          titleSpan.className = 'truncate';
+          titleSpan.textContent = node.name;
+          left.appendChild(titleSpan);
+
+          // Click behavior: Expand/Select folder or Load sketch
+          row.addEventListener('click', async () => {
+            if (isFolder) {
+              node.expanded = !node.expanded;
+              state.selectedFolderId = node.id;
+              await db.putNode(node);
+              renderTree();
+            } else {
+              state.selectedFolderId = node.parentId;
+              await loadSketch(node.id);
+              // Auto-close sidebar on mobile after picking a sketch
+              if (window.innerWidth < 1024) {
+                closeMobileSidebar();
+              }
+            }
+          });
+
+          // Right CRUD & Move Action Buttons
+          const actions = document.createElement('div');
+          actions.className = `flex items-center gap-0.5 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity ${isActive ? 'text-white' : 'text-slate-500'}`;
+
+          // Add Sketch inside folder button
+          if (isFolder) {
+            const addBtn = createIconBtn('New Sketch in Folder', `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>`, isActive, async (e) => {
+              e.stopPropagation();
+              node.expanded = true;
+              await db.putNode(node);
+              await createNewSketch(node.id);
+            });
+            actions.appendChild(addBtn);
+          } else {
+            // Export Sketch (SVG/PNG/JPG) quick button
+            const exportBtn = createIconBtn('Export Sketch (SVG/PNG/JPG)', `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>`, isActive, async (e) => {
+              e.stopPropagation();
+              await openExportModalForSketch(node.id);
+            });
+            actions.appendChild(exportBtn);
+          }
+
+          // Backup Raw JSON (Sketch or Folder subtree)
+          const backupBtn = createIconBtn(`Backup ${isFolder ? 'Folder' : 'Sketch'} Raw JSON`, `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`, isActive, async (e) => {
+            e.stopPropagation();
+            await exportNodeRawBackup(node.id);
+          });
+          actions.appendChild(backupBtn);
+
+          // Move button (explicit modal selector for touch/accessibility)
+          const moveBtn = createIconBtn('Move to Folder', `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>`, isActive, (e) => {
+            e.stopPropagation();
+            promptMoveNode(node);
+          });
+          actions.appendChild(moveBtn);
+
+          // Rename button
+          const renameBtn = createIconBtn('Rename', `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`, isActive, (e) => {
+            e.stopPropagation();
+            promptRenameNode(node);
+          });
+          actions.appendChild(renameBtn);
+
+          // Delete button
+          const delBtn = createIconBtn('Delete', `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`, isActive, (e) => {
+            e.stopPropagation();
+            promptDeleteNode(node);
+          });
+          actions.appendChild(delBtn);
+
+          row.appendChild(left);
+          row.appendChild(actions);
+          container.appendChild(row);
+
+          if (isFolder && node.expanded) {
+            buildBranch(node.id, depth + 1);
+          }
+        });
+      };
+
+      buildBranch(null, 0);
+      updateTopBreadcrumb();
+    }
+
+    function createIconBtn(title, svg, isActive, onClick) {
+      const btn = document.createElement('button');
+      btn.title = title;
+      btn.className = `p-1 rounded-md transition ${isActive ? 'hover:bg-indigo-500 text-indigo-100 hover:text-white' : 'hover:bg-slate-300/70 hover:text-slate-900'}`;
+      btn.innerHTML = svg;
+      btn.addEventListener('click', onClick);
+      return btn;
+    }
+
+    function updateTopBreadcrumb() {
+      const sketch = state.nodes.find(n => n.id === state.activeSketchId);
+      const titleEl = document.getElementById('btn-rename-active');
+      const folderBadge = document.getElementById('active-folder-badge');
+      const folderSep = document.getElementById('active-folder-sep');
+
+      if (!sketch) {
+        titleEl.textContent = 'Untitled Sketch';
+        folderBadge.classList.add('hidden');
+        folderSep.classList.add('hidden');
+        return;
+      }
+
+      titleEl.textContent = sketch.name;
+      if (sketch.parentId) {
+        const parent = state.nodes.find(n => n.id === sketch.parentId);
+        if (parent) {
+          folderBadge.textContent = parent.name;
+          folderBadge.classList.remove('hidden');
+          folderSep.classList.remove('hidden');
+          return;
+        }
+      }
+      folderBadge.textContent = 'Root';
+      folderBadge.classList.remove('hidden');
+      folderSep.classList.remove('hidden');
+    }
+
+    // Check if `targetFolderId` is a descendant of `folderId` to prevent cyclic nesting
+    function isDescendant(folderId, targetFolderId) {
+      if (!targetFolderId) return false;
+      if (folderId === targetFolderId) return true;
+      let curr = state.nodes.find(n => n.id === targetFolderId);
+      while (curr && curr.parentId) {
+        if (curr.parentId === folderId) return true;
+        curr = state.nodes.find(n => n.id === curr.parentId);
+      }
+      return false;
+    }
+
+    async function moveNodeToFolder(nodeId, targetFolderId) {
+      const node = state.nodes.find(n => n.id === nodeId);
+      if (!node) return;
+      if (node.parentId === targetFolderId) return;
+
+      if (node.type === 'folder' && isDescendant(node.id, targetFolderId)) {
+        showToast('Cannot move a folder inside itself');
+        return;
+      }
+
+      setSaveStatus('saving');
+      node.parentId = targetFolderId || null;
+      if (targetFolderId) {
+        const targetFolder = state.nodes.find(n => n.id === targetFolderId);
+        if (targetFolder) {
+          targetFolder.expanded = true;
+          await db.putNode(targetFolder);
+        }
+      }
+      await db.putNode(node);
+      renderTree();
+      setSaveStatus('saved');
+      showToast(`Moved "${node.name}"`);
+    }
+
+    async function createNewFolder() {
+      const count = state.nodes.filter(n => n.type === 'folder').length + 1;
+      const folder = {
+        id: uid(),
+        type: 'folder',
+        name: `Folder ${count}`,
+        parentId: state.selectedFolderId || null,
+        expanded: true,
+        order: state.nodes.length,
+        createdAt: Date.now()
+      };
+      setSaveStatus('saving');
+      state.nodes.push(folder);
+      state.selectedFolderId = folder.id;
+      await db.putNode(folder);
+      renderTree();
+      setSaveStatus('saved');
+      promptRenameNode(folder);
+    }
+
+    async function createNewSketch(parentId = undefined) {
+      const targetParent = parentId !== undefined ? parentId : (state.selectedFolderId || null);
+      const count = state.nodes.filter(n => n.type === 'sketch').length + 1;
+      const sketch = {
+        id: uid(),
+        type: 'sketch',
+        name: `Sketch ${count}`,
+        parentId: targetParent,
+        order: state.nodes.length,
+        createdAt: Date.now()
+      };
+      setSaveStatus('saving');
+      state.nodes.push(sketch);
+      await db.putNode(sketch);
+      await db.putSketchData(sketch.id, []);
+      await loadSketch(sketch.id);
+      setSaveStatus('saved');
+      showToast(`Created "${sketch.name}"`);
+    }
+
+    async function loadSketch(sketchId) {
+      state.activeSketchId = sketchId;
+      state.selectedStrokeIds.clear();
+      updateSelectionHUD();
+      state.undoStack = [];
+      state.redoStack = [];
+      updateUndoRedoButtons();
+
+      const strokes = await db.getSketchData(sketchId);
+      state.strokes = Array.isArray(strokes) ? strokes : [];
+      await db.setMeta('activeSketchId', sketchId);
+
+      renderTree();
+      zoomToFit(false); // Frame content immediately on load
+      requestRender();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 5. MODAL DIALOG SYSTEM (RENAME, MOVE, DELETE)
+    // ----------------------------------------------------------------------------
+    function openModal({ title, bodyHTML, confirmText = 'Confirm', confirmClass = 'bg-indigo-600 hover:bg-indigo-700', onConfirm }) {
+      const overlay = document.getElementById('modal-overlay');
+      const titleEl = document.getElementById('modal-title');
+      const bodyEl = document.getElementById('modal-body');
+      const confirmBtn = document.getElementById('modal-confirm');
+      const cancelBtn = document.getElementById('modal-cancel');
+      const closeX = document.getElementById('modal-close-x');
+
+      titleEl.textContent = title;
+      bodyEl.innerHTML = bodyHTML;
+      confirmBtn.textContent = confirmText;
+      confirmBtn.className = `px-4 py-2 rounded-xl text-xs font-semibold text-white shadow-xs transition ${confirmClass}`;
+
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+
+      const close = () => {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      };
+
+      cancelBtn.onclick = close;
+      closeX.onclick = close;
+      overlay.onclick = (e) => {
+        if (e.target === overlay) close();
+      };
+
+      confirmBtn.onclick = async () => {
+        const shouldClose = await onConfirm();
+        if (shouldClose !== false) close();
+      };
+
+      // Focus first input if present
+      const input = bodyEl.querySelector('input, select');
+      if (input) {
+        setTimeout(() => {
+          input.focus();
+          if (input.select) input.select();
+        }, 30);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            confirmBtn.click();
+          }
+        });
+      }
+    }
+
+    function promptRenameNode(node) {
+      openModal({
+        title: `Rename ${node.type === 'folder' ? 'Folder' : 'Sketch'}`,
+        bodyHTML: `
+          <label class="block text-xs font-medium text-slate-600 mb-1">Name</label>
+          <input type="text" id="rename-input" value="${node.name.replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm text-slate-900" />
+        `,
+        confirmText: 'Save Name',
+        onConfirm: async () => {
+          const val = document.getElementById('rename-input').value.trim();
+          if (!val) return false;
+          setSaveStatus('saving');
+          node.name = val;
+          await db.putNode(node);
+          renderTree();
+          setSaveStatus('saved');
+        }
+      });
+    }
+
+    function promptMoveNode(node) {
+      const folders = state.nodes.filter(n => n.type === 'folder' && n.id !== node.id && !isDescendant(node.id, n.id));
+      let options = `<option value="">Workspace Root (/)</option>`;
+      folders.forEach(f => {
+        const selected = node.parentId === f.id ? 'selected' : '';
+        options += `<option value="${f.id}" ${selected}>📁 ${f.name}</option>`;
+      });
+
+      openModal({
+        title: `Move "${node.name}"`,
+        bodyHTML: `
+          <label class="block text-xs font-medium text-slate-600 mb-1">Destination Folder</label>
+          <select id="move-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-500 outline-none text-sm text-slate-900 bg-white">
+            ${options}
+          </select>
+        `,
+        confirmText: 'Move Here',
+        onConfirm: async () => {
+          const destId = document.getElementById('move-select').value || null;
+          await moveNodeToFolder(node.id, destId);
+        }
+      });
+    }
+
+    function promptDeleteNode(node) {
+      const children = state.nodes.filter(n => n.parentId === node.id);
+      const isNonEmptyFolder = node.type === 'folder' && children.length > 0;
+      const msg = isNonEmptyFolder
+        ? `Folder <strong>"${node.name}"</strong> contains <strong>${children.length}</strong> item(s). Deleting it will permanently remove the folder and all nested sketches inside it.`
+        : `Are you sure you want to delete <strong>"${node.name}"</strong>? This action cannot be undone.`;
+
+      openModal({
+        title: `Delete ${node.type === 'folder' ? 'Folder' : 'Sketch'}`,
+        bodyHTML: `<p class="leading-relaxed">${msg}</p>`,
+        confirmText: 'Delete',
+        confirmClass: 'bg-rose-600 hover:bg-rose-700',
+        onConfirm: async () => {
+          setSaveStatus('saving');
+          await deleteNodeRecursive(node.id);
+
+          // Ensure at least one sketch exists
+          const remainingSketches = state.nodes.filter(n => n.type === 'sketch');
+          if (remainingSketches.length === 0) {
+            await createNewSketch(null);
+          } else if (!state.nodes.find(n => n.id === state.activeSketchId)) {
+            await loadSketch(remainingSketches[0].id);
+          } else {
+            renderTree();
+          }
+          setSaveStatus('saved');
+          showToast(`Deleted "${node.name}"`);
+        }
+      });
+    }
+
+    async function deleteNodeRecursive(nodeId) {
+      const children = state.nodes.filter(n => n.parentId === nodeId);
+      for (const child of children) {
+        await deleteNodeRecursive(child.id);
+      }
+      const target = state.nodes.find(n => n.id === nodeId);
+      if (target && target.type === 'sketch') {
+        await db.deleteSketchData(nodeId);
+      }
+      await db.deleteNode(nodeId);
+      state.nodes = state.nodes.filter(n => n.id !== nodeId);
+      if (state.selectedFolderId === nodeId) {
+        state.selectedFolderId = null;
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 6. CANVAS SETUP, CAMERA & COORDINATE TRANSFORMS
+    // ----------------------------------------------------------------------------
+    const canvas = document.getElementById('sketch-canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const canvasContainer = document.getElementById('canvas-container');
+
+    let dpr = window.devicePixelRatio || 1;
+    let viewportWidth = 0;
+    let viewportHeight = 0;
+    let renderScheduled = false;
+
+    function resizeCanvas() {
+      const rect = canvasContainer.getBoundingClientRect();
+      dpr = window.devicePixelRatio || 1;
+      viewportWidth = rect.width;
+      viewportHeight = rect.height;
+
+      canvas.width = Math.round(viewportWidth * dpr);
+      canvas.height = Math.round(viewportHeight * dpr);
+      requestRender();
+    }
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - state.camera.panX) / state.camera.zoom,
+        y: (sy - state.camera.panY) / state.camera.zoom,
+      };
+    }
+
+    function worldToScreen(wx, wy) {
+      return {
+        x: wx * state.camera.zoom + state.camera.panX,
+        y: wy * state.camera.zoom + state.camera.panY,
+      };
+    }
+
+    function setZoomAtPoint(newZoom, screenX, screenY) {
+      const clampedZoom = Math.min(Math.max(newZoom, 0.1), 12);
+      const worldPoint = screenToWorld(screenX, screenY);
+
+      state.camera.zoom = clampedZoom;
+      state.camera.panX = screenX - worldPoint.x * clampedZoom;
+      state.camera.panY = screenY - worldPoint.y * clampedZoom;
+
+      updateZoomHUD();
+      requestRender();
+    }
+
+    function updateZoomHUD() {
+      const pct = Math.round(state.camera.zoom * 100);
+      document.getElementById('zoom-level-text').textContent = `${pct}%`;
+    }
+
+    function getStrokesBoundingBox(strokesList) {
+      if (!strokesList || strokesList.length === 0) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+      for (const stroke of strokesList) {
+        const pad = (stroke.size || 4) * 0.6;
+        for (const pt of stroke.points) {
+          if (pt.x - pad < minX) minX = pt.x - pad;
+          if (pt.y - pad < minY) minY = pt.y - pad;
+          if (pt.x + pad > maxX) maxX = pt.x + pad;
+          if (pt.y + pad > maxY) maxY = pt.y + pad;
+        }
+      }
+      if (!isFinite(minX)) return null;
+      return {
+        minX, minY, maxX, maxY,
+        width: Math.max(maxX - minX, 10),
+        height: Math.max(maxY - minY, 10),
+        centerX: (minX + maxX) / 2,
+        centerY: (minY + maxY) / 2,
+      };
+    }
+
+    function zoomToFit(animate = true) {
+      const bbox = getStrokesBoundingBox(state.strokes);
+      let targetZoom = 1;
+      let targetPanX = viewportWidth / 2;
+      let targetPanY = viewportHeight / 2;
+
+      if (bbox) {
+        const padding = Math.min(viewportWidth, viewportHeight) * 0.16 + 48;
+        const availW = Math.max(viewportWidth - padding * 2, 100);
+        const availH = Math.max(viewportHeight - padding * 2, 100);
+
+        targetZoom = Math.min(availW / bbox.width, availH / bbox.height);
+        targetZoom = Math.min(Math.max(targetZoom, 0.15), 2.5); // Avoid excessive zoom on tiny dots
+        targetPanX = viewportWidth / 2 - bbox.centerX * targetZoom;
+        targetPanY = viewportHeight / 2 - bbox.centerY * targetZoom;
+      }
+
+      if (!animate) {
+        state.camera.zoom = targetZoom;
+        state.camera.panX = targetPanX;
+        state.camera.panY = targetPanY;
+        state.cameraAnim = null;
+        updateZoomHUD();
+        requestRender();
+        return;
+      }
+
+      state.cameraAnim = {
+        startTime: performance.now(),
+        duration: 280,
+        startZoom: state.camera.zoom,
+        startPanX: state.camera.panX,
+        startPanY: state.camera.panY,
+        targetZoom,
+        targetPanX,
+        targetPanY,
+      };
+      requestRender();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. VARIABLE-WIDTH PRESSURE & TAPER VECTOR STROKE RENDERING
+    // ----------------------------------------------------------------------------
+    /**
+     * Computes the effective radius at point index `i` out of `total` points
+     * blending hardware/simulated pressure and start/end taper curve.
+     */
+    function computePointRadius(stroke, i, total) {
+      const baseRadius = stroke.size / 2;
+      const taperFactor = (stroke.taper ?? 75) / 100; // 0 to 1
+      if (taperFactor === 0 || stroke.tool === 'highlighter') {
+        return Math.max(0.4, baseRadius);
+      }
+
+      const pt = stroke.points[i];
+      const pressure = pt.p !== undefined ? pt.p : 0.5;
+
+      // Pressure scales width smoothly around 0.5 neutral pressure
+      const pressureScale = 0.25 + pressure * 1.35;
+
+      // End taper envelope: smooth ramp in at start and ramp out at tail
+      const taperSamples = Math.min(10, Math.floor(total * 0.35));
+      let endEnvelope = 1;
+      if (taperSamples > 1) {
+        if (i < taperSamples) {
+          endEnvelope = 0.2 + 0.8 * (i / taperSamples);
+        } else if (i > total - 1 - taperSamples) {
+          endEnvelope = 0.2 + 0.8 * ((total - 1 - i) / taperSamples);
+        }
+      }
+
+      const dynamicScale = pressureScale * endEnvelope;
+      const blendedScale = 1 * (1 - taperFactor) + dynamicScale * taperFactor;
+      return Math.max(0.35, baseRadius * blendedScale);
+    }
+
+    /**
+     * Renders a single stroke as a smooth variable-width ribbon polygon with rounded caps.
+     */
+    function drawStroke(ctx, stroke) {
+      const pts = stroke.points;
+      if (!pts || pts.length === 0) return;
+
+      ctx.save();
+      ctx.globalAlpha = stroke.opacity ?? 1;
+      ctx.fillStyle = stroke.color;
+      ctx.strokeStyle = stroke.color;
+
+      if (stroke.tool === 'highlighter') {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = stroke.size;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+          const prev = pts[i - 1];
+          const curr = pts[i];
+          const midX = (prev.x + curr.x) / 2;
+          const midY = (prev.y + curr.y) / 2;
+          ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
+        }
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      // Single dot tap
+      if (pts.length === 1) {
+        const r = computePointRadius(stroke, 0, 1);
+        ctx.beginPath();
+        ctx.arc(pts[0].x, pts[0].y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+
+      // Interpolate smoothed centerline points using quadratic midpoint subdivision
+      const smoothPts = [];
+      smoothPts.push({ x: pts[0].x, y: pts[0].y, p: pts[0].p });
+      for (let i = 1; i < pts.length - 1; i++) {
+        const curr = pts[i];
+        const next = pts[i + 1];
+        smoothPts.push({
+          x: curr.x,
+          y: curr.y,
+          p: curr.p
+        });
+        smoothPts.push({
+          x: (curr.x + next.x) * 0.5,
+          y: (curr.y + next.y) * 0.5,
+          p: ((curr.p ?? 0.5) + (next.p ?? 0.5)) * 0.5
+        });
+      }
+      const last = pts[pts.length - 1];
+      smoothPts.push({ x: last.x, y: last.y, p: last.p });
+
+      // Build left & right outline vertices along normal vectors
+      const total = smoothPts.length;
+      const leftSide = [];
+      const rightSide = [];
+
+      for (let i = 0; i < total; i++) {
+        const curr = smoothPts[i];
+        const prev = smoothPts[Math.max(0, i - 1)];
+        const next = smoothPts[Math.min(total - 1, i + 1)];
+
+        let dx = next.x - prev.x;
+        let dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy);
+
+        if (len < 0.0001) {
+          dx = 1;
+          dy = 0;
+        } else {
+          dx /= len;
+          dy /= len;
+        }
+
+        // Normal perpendicular vector
+        const nx = -dy;
+        const ny = dx;
+        const r = computePointRadius({ ...stroke, points: smoothPts }, i, total);
+
+        leftSide.push({ x: curr.x + nx * r, y: curr.y + ny * r });
+        rightSide.push({ x: curr.x - nx * r, y: curr.y - ny * r });
+      }
+
+      // Draw continuous filled polygon ribbon
+      ctx.beginPath();
+      ctx.moveTo(leftSide[0].x, leftSide[0].y);
+      for (let i = 1; i < total; i++) {
+        ctx.lineTo(leftSide[i].x, leftSide[i].y);
+      }
+      for (let i = total - 1; i >= 0; i--) {
+        ctx.lineTo(rightSide[i].x, rightSide[i].y);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Round start and end caps
+      const rStart = computePointRadius({ ...stroke, points: smoothPts }, 0, total);
+      const rEnd = computePointRadius({ ...stroke, points: smoothPts }, total - 1, total);
+      ctx.beginPath();
+      ctx.arc(smoothPts[0].x, smoothPts[0].y, rStart, 0, Math.PI * 2);
+      ctx.arc(smoothPts[total - 1].x, smoothPts[total - 1].y, rEnd, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 8. MAIN RENDER LOOP (60FPS)
+    // ----------------------------------------------------------------------------
+    function requestRender() {
+      if (renderScheduled) return;
+      renderScheduled = true;
+      requestAnimationFrame(renderFrame);
+    }
+
+    function renderFrame(now) {
+      renderScheduled = false;
+
+      // Handle smooth camera animation (Zoom to Fit)
+      if (state.cameraAnim) {
+        const anim = state.cameraAnim;
+        const elapsed = now - anim.startTime;
+        const t = Math.min(1, elapsed / anim.duration);
+        // Ease-out cubic
+        const ease = 1 - Math.pow(1 - t, 3);
+
+        state.camera.zoom = anim.startZoom + (anim.targetZoom - anim.startZoom) * ease;
+        state.camera.panX = anim.startPanX + (anim.targetPanX - anim.startPanX) * ease;
+        state.camera.panY = anim.startPanY + (anim.targetPanY - anim.startPanY) * ease;
+        updateZoomHUD();
+
+        if (t >= 1) {
+          state.cameraAnim = null;
+        } else {
+          requestRender();
+        }
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // 1. Crisp White Infinite Page Background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, viewportWidth, viewportHeight);
+
+      // 2. Subtle Adaptive Dot Grid (if enabled)
+      if (state.showGrid) {
+        drawAdaptiveGrid();
+      }
+
+      // 3. Apply Camera Transform
+      ctx.translate(state.camera.panX, state.camera.panY);
+      ctx.scale(state.camera.zoom, state.camera.zoom);
+
+      // Origin crosshair watermark (very faint)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1 / state.camera.zoom;
+      ctx.beginPath();
+      ctx.moveTo(-12, 0); ctx.lineTo(12, 0);
+      ctx.moveTo(0, -12); ctx.lineTo(0, 12);
+      ctx.stroke();
+
+      // 4. Render Committed Strokes
+      for (const stroke of state.strokes) {
+        drawStroke(ctx, stroke);
+
+        // Highlight hovered stroke in Select/Eraser mode
+        if (stroke.id === state.hoveredStrokeId && (state.tool === 'select' || state.tool === 'eraser')) {
+          drawStrokeHoverOutline(stroke, state.tool === 'eraser' ? '#f43f5e' : '#6366f1');
+        }
+      }
+
+      // 5. Render Active In-Progress Stroke
+      if (state.currentStroke) {
+        drawStroke(ctx, state.currentStroke);
+      }
+
+      // 6. Render Selection Bounding Box & Marquee
+      if (state.selectedStrokeIds.size > 0) {
+        const selectedList = state.strokes.filter(s => state.selectedStrokeIds.has(s.id));
+        const bbox = getStrokesBoundingBox(selectedList);
+        if (bbox) {
+          const pad = 8 / state.camera.zoom;
+          ctx.save();
+          ctx.strokeStyle = '#4f46e5';
+          ctx.lineWidth = 1.5 / state.camera.zoom;
+          ctx.setLineDash([5 / state.camera.zoom, 4 / state.camera.zoom]);
+          ctx.strokeRect(
+            bbox.minX - pad,
+            bbox.minY - pad,
+            bbox.width + pad * 2,
+            bbox.height + pad * 2
+          );
+          ctx.fillStyle = 'rgba(79, 70, 229, 0.04)';
+          ctx.fillRect(
+            bbox.minX - pad,
+            bbox.minY - pad,
+            bbox.width + pad * 2,
+            bbox.height + pad * 2
+          );
+          ctx.restore();
+        }
+      }
+
+      // Marquee selection rectangle
+      if (state.selectionDrag && state.selectionDrag.mode === 'marquee') {
+        const { startWorld, currentWorld } = state.selectionDrag;
+        const x = Math.min(startWorld.x, currentWorld.x);
+        const y = Math.min(startWorld.y, currentWorld.y);
+        const w = Math.abs(currentWorld.x - startWorld.x);
+        const h = Math.abs(currentWorld.y - startWorld.y);
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(99, 102, 241, 0.08)';
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 1.2 / state.camera.zoom;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawAdaptiveGrid() {
+      const baseSpacing = 32;
+      let step = baseSpacing;
+      while (step * state.camera.zoom < 18) step *= 2;
+      while (step * state.camera.zoom > 72) step /= 2;
+
+      const startWorld = screenToWorld(0, 0);
+      const endWorld = screenToWorld(viewportWidth, viewportHeight);
+
+      const firstX = Math.floor(startWorld.x / step) * step;
+      const firstY = Math.floor(startWorld.y / step) * step;
+
+      ctx.fillStyle = '#cbd5e1';
+      for (let wx = firstX; wx <= endWorld.x; wx += step) {
+        const sx = wx * state.camera.zoom + state.camera.panX;
+        for (let wy = firstY; wy <= endWorld.y; wy += step) {
+          const sy = wy * state.camera.zoom + state.camera.panY;
+          ctx.fillRect(sx - 0.85, sy - 0.85, 1.7, 1.7);
+        }
+      }
+    }
+
+    function drawStrokeHoverOutline(stroke, color) {
+      if (!stroke.points || stroke.points.length === 0) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = (stroke.size + 4) / Math.max(1, state.camera.zoom * 0.6);
+      ctx.globalAlpha = 0.25;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+      for (let i = 1; i < stroke.points.length; i++) {
+        ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 9. HIT TESTING, SELECTION, MOVE & ERASER HELPERS
+    // ----------------------------------------------------------------------------
+    function distToSegmentSq(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return (px - x1) ** 2 + (py - y1) ** 2;
+      let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      const projX = x1 + t * dx;
+      const projY = y1 + t * dy;
+      return (px - projX) ** 2 + (py - projY) ** 2;
+    }
+
+    function hitTestStroke(worldX, worldY, toleranceScreenPx = 10) {
+      const tolWorld = toleranceScreenPx / state.camera.zoom;
+      for (let i = state.strokes.length - 1; i >= 0; i--) {
+        const stroke = state.strokes[i];
+        const pts = stroke.points;
+        if (!pts || pts.length === 0) continue;
+        const threshold = (stroke.size * 0.5) + tolWorld;
+        const thresholdSq = threshold * threshold;
+
+        if (pts.length === 1) {
+          const dSq = (worldX - pts[0].x) ** 2 + (worldY - pts[0].y) ** 2;
+          if (dSq <= thresholdSq) return stroke;
+          continue;
+        }
+
+        for (let j = 1; j < pts.length; j++) {
+          const dSq = distToSegmentSq(worldX, worldY, pts[j - 1].x, pts[j - 1].y, pts[j].x, pts[j].y);
+          if (dSq <= thresholdSq) return stroke;
+        }
+      }
+      return null;
+    }
+
+    function isPointInSelectedBounds(worldX, worldY) {
+      if (state.selectedStrokeIds.size === 0) return false;
+      const selectedList = state.strokes.filter(s => state.selectedStrokeIds.has(s.id));
+      const bbox = getStrokesBoundingBox(selectedList);
+      if (!bbox) return false;
+      const pad = 10 / state.camera.zoom;
+      return (
+        worldX >= bbox.minX - pad &&
+        worldX <= bbox.maxX + pad &&
+        worldY >= bbox.minY - pad &&
+        worldY <= bbox.maxY + pad
+      );
+    }
+
+    function updateSelectionHUD() {
+      const bar = document.getElementById('selection-actions');
+      const countEl = document.getElementById('selection-count');
+      const count = state.selectedStrokeIds.size;
+      if (count > 0) {
+        countEl.textContent = `${count} stroke${count === 1 ? '' : 's'} selected`;
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    async function persistCurrentSketch() {
+      if (!state.activeSketchId) return;
+      setSaveStatus('saving');
+      await db.putSketchData(state.activeSketchId, state.strokes);
+      setSaveStatus('saved');
+    }
+
+    function pushUndoSnapshot() {
+      const snapshot = JSON.parse(JSON.stringify(state.strokes));
+      state.undoStack.push(snapshot);
+      if (state.undoStack.length > 50) state.undoStack.shift();
+      state.redoStack = [];
+      updateUndoRedoButtons();
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById('btn-undo').disabled = state.undoStack.length === 0;
+      document.getElementById('btn-redo').disabled = state.redoStack.length === 0;
+    }
+
+    async function undo() {
+      if (state.undoStack.length === 0) return;
+      state.redoStack.push(JSON.parse(JSON.stringify(state.strokes)));
+      state.strokes = state.undoStack.pop();
+      state.selectedStrokeIds.clear();
+      updateSelectionHUD();
+      updateUndoRedoButtons();
+      requestRender();
+      await persistCurrentSketch();
+    }
+
+    async function redo() {
+      if (state.redoStack.length === 0) return;
+      state.undoStack.push(JSON.parse(JSON.stringify(state.strokes)));
+      state.strokes = state.redoStack.pop();
+      state.selectedStrokeIds.clear();
+      updateSelectionHUD();
+      updateUndoRedoButtons();
+      requestRender();
+      await persistCurrentSketch();
+    }
+
+    async function deleteSelectedStrokes() {
+      if (state.selectedStrokeIds.size === 0) return;
+      pushUndoSnapshot();
+      state.strokes = state.strokes.filter(s => !state.selectedStrokeIds.has(s.id));
+      state.selectedStrokeIds.clear();
+      updateSelectionHUD();
+      requestRender();
+      await persistCurrentSketch();
+      showToast('Deleted selected strokes');
+    }
+
+    async function duplicateSelectedStrokes() {
+      if (state.selectedStrokeIds.size === 0) return;
+      pushUndoSnapshot();
+      const offset = 24 / state.camera.zoom;
+      const newIds = new Set();
+      const clones = [];
+
+      for (const s of state.strokes) {
+        if (state.selectedStrokeIds.has(s.id)) {
+          const cloned = {
+            ...s,
+            id: uid(),
+            points: s.points.map(pt => ({ x: pt.x + offset, y: pt.y + offset, p: pt.p }))
+          };
+          clones.push(cloned);
+          newIds.add(cloned.id);
+        }
+      }
+
+      state.strokes.push(...clones);
+      state.selectedStrokeIds = newIds;
+      updateSelectionHUD();
+      requestRender();
+      await persistCurrentSketch();
+      showToast('Duplicated selection');
+    }
+
+    // ----------------------------------------------------------------------------
+    // 10. POINTER, STYLUS PRESSURE & MULTI-TOUCH GESTURE ENGINE
+    // ----------------------------------------------------------------------------
+    function updateStylusBadge(pointerType, pressure) {
+      const dot = document.getElementById('stylus-dot');
+      const text = document.getElementById('stylus-text');
+      if (!dot || !text) return;
+
+      if (pointerType === 'pen') {
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-500';
+        const pct = Math.round((pressure || 0.5) * 100);
+        text.textContent = `Stylus Active • Pressure ${pct}%`;
+      } else if (pointerType === 'touch') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        text.textContent = 'Touch Input Active';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        text.textContent = 'Mouse / Trackpad Mode';
+      }
+    }
+
+    function extractNormalizedPressure(e, prevPoint, nowTime) {
+      // Genuine hardware stylus pressure (Apple Pencil, Wacom, Surface Pen, S-Pen)
+      if (e.pointerType === 'pen' && typeof e.pressure === 'number' && e.pressure > 0) {
+        return Math.min(1, Math.max(0.05, e.pressure));
+      }
+      // Some touchscreens report real contact pressure
+      if (e.pointerType === 'touch' && typeof e.pressure === 'number' && e.pressure > 0 && e.pressure !== 0.5) {
+        return Math.min(1, Math.max(0.1, e.pressure));
+      }
+      // Velocity-simulated organic pressure fallback for mouse / non-pressure touch
+      if (!prevPoint || !prevPoint.t) return 0.52;
+      const dt = Math.max(1, nowTime - prevPoint.t);
+      const dist = Math.hypot(e.clientX - prevPoint.sx, e.clientY - prevPoint.sy);
+      const speed = dist / dt; // px per ms
+      // Faster strokes taper thinner; slower strokes swell slightly
+      const simulated = 0.72 - Math.min(0.48, speed * 0.22);
+      return Math.max(0.2, Math.min(0.85, simulated));
+    }
+
+    function getCanvasCoords(e) {
+      const rect = canvasContainer.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+      };
+    }
+
+    canvasContainer.addEventListener('pointerdown', (e) => {
+      canvasContainer.setPointerCapture(e.pointerId);
+      const pos = getCanvasCoords(e);
+      state.activePointers.set(e.pointerId, { x: pos.x, y: pos.y, pointerType: e.pointerType });
+      state.cameraAnim = null;
+
+      // Two-finger pinch-to-zoom & pan gesture
+      if (state.activePointers.size === 2) {
+        // Cancel any accidental single-finger stroke that just started
+        if (state.isDrawing && state.currentStroke && state.currentStroke.points.length <= 4) {
+          state.isDrawing = false;
+          state.currentStroke = null;
+        }
+        const pts = Array.from(state.activePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+
+        state.pinchState = {
+          initialDist: Math.max(10, dist),
+          initialZoom: state.camera.zoom,
+          midWorld: screenToWorld(midX, midY),
+        };
+        requestRender();
+        return;
+      }
+
+      if (state.activePointers.size > 2) return;
+
+      // Middle mouse button, Spacebar+Drag, Hand tool, or Touch when Touch-Draw is disabled -> Pan
+      const isTouchBlockedFromDrawing = e.pointerType === 'touch' && !state.allowTouchDraw;
+      if (e.button === 1 || state.spacePressed || state.tool === 'hand' || isTouchBlockedFromDrawing) {
+        state.isPanning = true;
+        state.panStart = { x: pos.x - state.camera.panX, y: pos.y - state.camera.panY };
+        canvasContainer.style.cursor = 'grabbing';
+        return;
+      }
+
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+      const worldPos = screenToWorld(pos.x, pos.y);
+      updateStylusBadge(e.pointerType, e.pressure);
+
+      // Tool: Select & Move
+      if (state.tool === 'select') {
+        const hit = hitTestStroke(worldPos.x, worldPos.y, 12);
+        if (hit) {
+          if (!state.selectedStrokeIds.has(hit.id)) {
+            if (!e.shiftKey) state.selectedStrokeIds.clear();
+            state.selectedStrokeIds.add(hit.id);
+          }
+          updateSelectionHUD();
+          pushUndoSnapshot();
+          state.selectionDrag = {
+            mode: 'move',
+            startWorld: worldPos,
+            lastWorld: worldPos,
+            moved: false,
+          };
+        } else if (isPointInSelectedBounds(worldPos.x, worldPos.y)) {
+          pushUndoSnapshot();
+          state.selectionDrag = {
+            mode: 'move',
+            startWorld: worldPos,
+            lastWorld: worldPos,
+            moved: false,
+          };
+        } else {
+          if (!e.shiftKey) {
+            state.selectedStrokeIds.clear();
+            updateSelectionHUD();
+          }
+          state.selectionDrag = {
+            mode: 'marquee',
+            startWorld: worldPos,
+            currentWorld: worldPos,
+          };
+        }
+        requestRender();
+        return;
+      }
+
+      // Tool: Eraser
+      if (state.tool === 'eraser') {
+        state.isDrawing = true;
+        const hit = hitTestStroke(worldPos.x, worldPos.y, 12);
+        if (hit) {
+          pushUndoSnapshot();
+          state.strokes = state.strokes.filter(s => s.id !== hit.id);
+          state.selectedStrokeIds.delete(hit.id);
+          updateSelectionHUD();
+          requestRender();
+        }
+        return;
+      }
+
+      // Tool: Pen or Highlighter
+      state.isDrawing = true;
+      const now = performance.now();
+      const pressure = extractNormalizedPressure(e, null, now);
+      state.currentStroke = {
+        id: uid(),
+        tool: state.tool,
+        color: state.color,
+        size: state.tool === 'highlighter' ? Math.max(14, state.size * 2.5) : state.size,
+        taper: state.tool === 'highlighter' ? 0 : state.taper,
+        opacity: state.tool === 'highlighter' ? Math.min(0.45, state.opacity / 100) : state.opacity / 100,
+        points: [{
+          x: worldPos.x,
+          y: worldPos.y,
+          p: pressure,
+          sx: e.clientX,
+          sy: e.clientY,
+          t: now
+        }]
+      };
+      requestRender();
+    });
+
+    canvasContainer.addEventListener('pointermove', (e) => {
+      const pos = getCanvasCoords(e);
+      if (state.activePointers.has(e.pointerId)) {
+        state.activePointers.set(e.pointerId, { x: pos.x, y: pos.y, pointerType: e.pointerType });
+      }
+
+      // Handle Multi-Touch Pinch Zoom & Pan
+      if (state.activePointers.size === 2 && state.pinchState) {
+        const pts = Array.from(state.activePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+
+        const scaleRatio = dist / state.pinchState.initialDist;
+        const nextZoom = Math.min(Math.max(state.pinchState.initialZoom * scaleRatio, 0.1), 12);
+
+        state.camera.zoom = nextZoom;
+        state.camera.panX = midX - state.pinchState.midWorld.x * nextZoom;
+        state.camera.panY = midY - state.pinchState.midWorld.y * nextZoom;
+        updateZoomHUD();
+        requestRender();
+        return;
+      }
+
+      // Handle Canvas Panning
+      if (state.isPanning) {
+        state.camera.panX = pos.x - state.panStart.x;
+        state.camera.panY = pos.y - state.panStart.y;
+        requestRender();
+        return;
+      }
+
+      const worldPos = screenToWorld(pos.x, pos.y);
+
+      // Hover feedback when idle in Select or Eraser mode
+      if (!state.isDrawing && !state.selectionDrag && (state.tool === 'select' || state.tool === 'eraser')) {
+        const hovered = hitTestStroke(worldPos.x, worldPos.y, 12);
+        const nextHoverId = hovered ? hovered.id : null;
+        if (nextHoverId !== state.hoveredStrokeId) {
+          state.hoveredStrokeId = nextHoverId;
+          requestRender();
+        }
+      }
+
+      // Handle Selection Drag (Move or Marquee)
+      if (state.tool === 'select' && state.selectionDrag) {
+        if (state.selectionDrag.mode === 'move') {
+          const dx = worldPos.x - state.selectionDrag.lastWorld.x;
+          const dy = worldPos.y - state.selectionDrag.lastWorld.y;
+          if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) {
+            state.selectionDrag.moved = true;
+            for (const stroke of state.strokes) {
+              if (state.selectedStrokeIds.has(stroke.id)) {
+                for (const pt of stroke.points) {
+                  pt.x += dx;
+                  pt.y += dy;
+                }
+              }
+            }
+            state.selectionDrag.lastWorld = worldPos;
+            requestRender();
+          }
+        } else if (state.selectionDrag.mode === 'marquee') {
+          state.selectionDrag.currentWorld = worldPos;
+          requestRender();
+        }
+        return;
+      }
+
+      // Handle Continuous Stroke Eraser Drag
+      if (state.tool === 'eraser' && state.isDrawing) {
+        const hit = hitTestStroke(worldPos.x, worldPos.y, 12);
+        if (hit) {
+          if (!state.erasedInGesture) {
+            pushUndoSnapshot();
+            state.erasedInGesture = true;
+          }
+          state.strokes = state.strokes.filter(s => s.id !== hit.id);
+          state.selectedStrokeIds.delete(hit.id);
+          updateSelectionHUD();
+          requestRender();
+        }
+        return;
+      }
+
+      // Handle Active Pen / Highlighter Drawing (with coalesced high-frequency stylus events)
+      if (state.isDrawing && state.currentStroke) {
+        const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+        const now = performance.now();
+
+        for (const ev of events) {
+          const evPos = getCanvasCoords(ev);
+          const evWorld = screenToWorld(evPos.x, evPos.y);
+          const pts = state.currentStroke.points;
+          const prev = pts[pts.length - 1];
+
+          // Minimum distance filter in world space to prevent redundant stacked points
+          const minStep = 0.75 / state.camera.zoom;
+          if (prev && Math.hypot(evWorld.x - prev.x, evWorld.y - prev.y) < minStep) {
+            continue;
+          }
+
+          const pressure = extractNormalizedPressure(ev, prev, now);
+          pts.push({
+            x: evWorld.x,
+            y: evWorld.y,
+            p: pressure,
+            sx: ev.clientX,
+            sy: ev.clientY,
+            t: now
+          });
+        }
+
+        if (e.pointerType === 'pen') {
+          updateStylusBadge('pen', e.pressure);
+        }
+        requestRender();
+      }
+    });
+
+    async function handlePointerUpOrCancel(e) {
+      if (canvasContainer.hasPointerCapture(e.pointerId)) {
+        canvasContainer.releasePointerCapture(e.pointerId);
+      }
+      state.activePointers.delete(e.pointerId);
+
+      if (state.activePointers.size < 2) {
+        state.pinchState = null;
+      }
+
+      if (state.isPanning) {
+        state.isPanning = false;
+        updateCanvasCursor();
+      }
+
+      // Finalize Selection Move or Marquee
+      if (state.selectionDrag) {
+        if (state.selectionDrag.mode === 'move') {
+          if (state.selectionDrag.moved) {
+            await persistCurrentSketch();
+          } else {
+            // Undo snapshot wasn't needed if nothing actually moved
+            state.undoStack.pop();
+            updateUndoRedoButtons();
+          }
+        } else if (state.selectionDrag.mode === 'marquee') {
+          const { startWorld, currentWorld } = state.selectionDrag;
+          const minX = Math.min(startWorld.x, currentWorld.x);
+          const maxX = Math.max(startWorld.x, currentWorld.x);
+          const minY = Math.min(startWorld.y, currentWorld.y);
+          const maxY = Math.max(startWorld.y, currentWorld.y);
+
+          if (Math.hypot(maxX - minX, maxY - minY) > 4 / state.camera.zoom) {
+            for (const stroke of state.strokes) {
+              const inside = stroke.points.some(pt => pt.x >= minX && pt.x <= maxX && pt.y >= minY && pt.y <= maxY);
+              if (inside) state.selectedStrokeIds.add(stroke.id);
+            }
+            updateSelectionHUD();
+          }
+        }
+        state.selectionDrag = null;
+        requestRender();
+      }
+
+      // Finalize Eraser
+      if (state.tool === 'eraser' && state.isDrawing) {
+        state.isDrawing = false;
+        state.erasedInGesture = false;
+        await persistCurrentSketch();
+      }
+
+      // Finalize Drawn Stroke
+      if (state.isDrawing && state.currentStroke) {
+        state.isDrawing = false;
+        // Strip transient screen-space telemetry properties before saving cleanly to IndexedDB
+        const cleanStroke = {
+          ...state.currentStroke,
+          points: state.currentStroke.points.map(({ x, y, p }) => ({
+            x: Math.round(x * 100) / 100,
+            y: Math.round(y * 100) / 100,
+            p: Math.round((p ?? 0.5) * 1000) / 1000
+          }))
+        };
+        state.currentStroke = null;
+
+        if (cleanStroke.points.length > 0) {
+          pushUndoSnapshot();
+          state.strokes.push(cleanStroke);
+          requestRender();
+          await persistCurrentSketch();
+        }
+      }
+    }
+
+    canvasContainer.addEventListener('pointerup', handlePointerUpOrCancel);
+    canvasContainer.addEventListener('pointercancel', handlePointerUpOrCancel);
+
+    // Trackpad / Mouse Wheel Zoom & Pan
+    canvasContainer.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      state.cameraAnim = null;
+      const pos = getCanvasCoords(e);
+
+      if (e.ctrlKey || e.metaKey) {
+        // Pinch-to-zoom on trackpad or Ctrl+Wheel
+        const factor = Math.exp(-e.deltaY * 0.008);
+        setZoomAtPoint(state.camera.zoom * factor, pos.x, pos.y);
+      } else {
+        // Smooth two-finger scroll pan
+        state.camera.panX -= e.deltaX;
+        state.camera.panY -= e.deltaY;
+        requestRender();
+      }
+    }, { passive: false });
+
+    // ----------------------------------------------------------------------------
+    // 11. UI CONTROLS & TOOL CONFIGURATION BINDINGS
+    // ----------------------------------------------------------------------------
+    function updateCanvasCursor() {
+      if (state.spacePressed || state.tool === 'hand') {
+        canvasContainer.style.cursor = state.isPanning ? 'grabbing' : 'grab';
+      } else if (state.tool === 'select') {
+        canvasContainer.style.cursor = 'default';
+      } else if (state.tool === 'eraser') {
+        canvasContainer.style.cursor = 'cell';
+      } else {
+        canvasContainer.style.cursor = 'crosshair';
+      }
+    }
+
+    function selectTool(toolName) {
+      state.tool = toolName;
+      state.hoveredStrokeId = null;
+      if (toolName !== 'select') {
+        state.selectedStrokeIds.clear();
+        updateSelectionHUD();
+      }
+
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        const active = btn.dataset.tool === toolName;
+        if (active) {
+          btn.className = 'tool-btn active flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white shadow-xs transition';
+        } else {
+          btn.className = 'tool-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition';
+        }
+      });
+
+      // Automatically reveal config drawer when choosing Pen or Marker
+      const configBar = document.getElementById('tool-config-bar');
+      if (toolName === 'pen' || toolName === 'highlighter') {
+        configBar.classList.remove('hidden');
+      }
+
+      updateCanvasCursor();
+      requestRender();
+    }
+
+    async function setBrushColor(hex) {
+      state.color = hex;
+      document.getElementById('custom-color-picker').value = hex;
+      document.getElementById('size-preview-dot').style.backgroundColor = hex;
+
+      document.querySelectorAll('.color-swatch').forEach(sw => {
+        if (sw.dataset.color.toLowerCase() === hex.toLowerCase()) {
+          sw.classList.add('ring-2', 'ring-offset-2', 'ring-indigo-500');
+        } else {
+          sw.classList.remove('ring-2', 'ring-offset-2', 'ring-indigo-500');
+        }
+      });
+
+      // If strokes are currently selected, recolor them immediately!
+      if (state.selectedStrokeIds.size > 0) {
+        pushUndoSnapshot();
+        for (const s of state.strokes) {
+          if (state.selectedStrokeIds.has(s.id)) {
+            s.color = hex;
+          }
+        }
+        requestRender();
+        await persistCurrentSketch();
+      }
+    }
+
+    function sanitizeFilename(name) {
+      return (name || 'sketch')
+        .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+        .replace(/\s+/g, '_')
+        .substring(0, 64) || 'sketch';
+    }
+
+    function triggerDownloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 11B. RAW JSON BACKUP & RESTORE (WORKSPACE, FOLDER SUBTREE, OR SKETCH)
+    // ----------------------------------------------------------------------------
+    function collectSubtreeNodeIds(rootNodeId) {
+      const ids = [rootNodeId];
+      const children = state.nodes.filter(n => n.parentId === rootNodeId);
+      for (const child of children) {
+        ids.push(...collectSubtreeNodeIds(child.id));
+      }
+      return ids;
+    }
+
+    async function exportWorkspaceRawBackup() {
+      // Flush active sketch strokes first
+      if (state.activeSketchId) {
+        await db.putSketchData(state.activeSketchId, state.strokes);
+      }
+
+      const sketchesMap = {};
+      for (const node of state.nodes) {
+        if (node.type === 'sketch') {
+          sketchesMap[node.id] = node.id === state.activeSketchId
+            ? state.strokes
+            : await db.getSketchData(node.id);
+        }
+      }
+
+      const payload = {
+        app: 'InkTreeStudio',
+        version: 1,
+        scope: 'workspace',
+        exportedAt: new Date().toISOString(),
+        activeSketchId: state.activeSketchId,
+        nodes: state.nodes,
+        sketches: sketchesMap,
+      };
+
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      triggerDownloadBlob(blob, `InkTree_Workspace_Backup_${dateStr}.inktree.json`);
+      showToast('Full workspace backup downloaded');
+    }
+
+    async function exportNodeRawBackup(nodeId) {
+      const target = state.nodes.find(n => n.id === nodeId);
+      if (!target) return;
+
+      if (state.activeSketchId) {
+        await db.putSketchData(state.activeSketchId, state.strokes);
+      }
+
+      const subtreeIds = new Set(collectSubtreeNodeIds(nodeId));
+      const subsetNodes = state.nodes
+        .filter(n => subtreeIds.has(n.id))
+        .map(n => n.id === nodeId ? { ...n, parentId: null } : { ...n });
+
+      const sketchesMap = {};
+      for (const node of subsetNodes) {
+        if (node.type === 'sketch') {
+          sketchesMap[node.id] = node.id === state.activeSketchId
+            ? state.strokes
+            : await db.getSketchData(node.id);
+        }
+      }
+
+      const payload = {
+        app: 'InkTreeStudio',
+        version: 1,
+        scope: target.type, // 'folder' or 'sketch'
+        rootName: target.name,
+        exportedAt: new Date().toISOString(),
+        nodes: subsetNodes,
+        sketches: sketchesMap,
+      };
+
+      const safeName = sanitizeFilename(target.name);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      triggerDownloadBlob(blob, `${safeName}.inktree.json`);
+      showToast(`Exported "${target.name}" raw JSON`);
+    }
+
+    function handleRestoreFileSelected(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data || data.app !== 'InkTreeStudio' || !Array.isArray(data.nodes) || typeof data.sketches !== 'object') {
+            showToast('Invalid InkTree backup JSON file');
+            return;
+          }
+          promptRestoreOptions(data, file.name);
+        } catch (err) {
+          console.error('JSON parse error:', err);
+          showToast('Could not parse JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function promptRestoreOptions(backupData, filename) {
+      const folderCount = backupData.nodes.filter(n => n.type === 'folder').length;
+      const sketchCount = backupData.nodes.filter(n => n.type === 'sketch').length;
+      const isFullWorkspace = backupData.scope === 'workspace';
+      const exportedDate = backupData.exportedAt ? new Date(backupData.exportedAt).toLocaleString() : 'Unknown date';
+
+      const targetFolder = state.selectedFolderId
+        ? state.nodes.find(n => n.id === state.selectedFolderId)
+        : null;
+      const mergeDestinationLabel = targetFolder ? `folder "${targetFolder.name}"` : 'Workspace Root';
+
+      openModal({
+        title: 'Restore from Raw JSON Backup',
+        bodyHTML: `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1 text-xs">
+            <div class="font-semibold text-slate-800 truncate">${filename}</div>
+            <div class="text-slate-500">Contains <strong>${sketchCount}</strong> sketch${sketchCount === 1 ? '' : 'es'} and <strong>${folderCount}</strong> folder${folderCount === 1 ? '' : 's'}</div>
+            <div class="text-[11px] text-slate-400">Exported: ${exportedDate}</div>
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer bg-white">
+              <input type="radio" name="restore-mode" value="merge" checked class="mt-0.5 accent-indigo-600" />
+              <div class="text-xs">
+                <div class="font-semibold text-slate-800">Import & Merge (Safe)</div>
+                <div class="text-slate-500">Adds items into <strong>${mergeDestinationLabel}</strong> with fresh IDs so existing sketches are untouched.</div>
+              </div>
+            </label>
+
+            ${isFullWorkspace ? `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-rose-200 hover:border-rose-300 cursor-pointer bg-rose-50/40">
+              <input type="radio" name="restore-mode" value="replace" class="mt-0.5 accent-rose-600" />
+              <div class="text-xs">
+                <div class="font-semibold text-rose-800">Replace Entire Workspace</div>
+                <div class="text-rose-600">Deletes all current folders and sketches and restores this backup verbatim.</div>
+              </div>
+            </label>
+            ` : ''}
+          </div>
+        `,
+        confirmText: 'Restore Backup',
+        onConfirm: async () => {
+          const selectedMode = document.querySelector('input[name="restore-mode"]:checked')?.value || 'merge';
+          await executeRestoreBackup(backupData, selectedMode);
+        }
+      });
+    }
+
+    async function executeRestoreBackup(backupData, mode) {
+      setSaveStatus('saving');
+
+      if (mode === 'replace') {
+        // Clear existing nodes and sketch data
+        for (const existing of state.nodes) {
+          if (existing.type === 'sketch') {
+            await db.deleteSketchData(existing.id);
+          }
+          await db.deleteNode(existing.id);
+        }
+        state.nodes = [];
+
+        for (const node of backupData.nodes) {
+          await db.putNode(node);
+          state.nodes.push(node);
+          if (node.type === 'sketch') {
+            const strokes = Array.isArray(backupData.sketches[node.id]) ? backupData.sketches[node.id] : [];
+            await db.putSketchData(node.id, strokes);
+          }
+        }
+
+        const nextActive = state.nodes.find(n => n.id === backupData.activeSketchId && n.type === 'sketch')
+          || state.nodes.find(n => n.type === 'sketch');
+
+        setSaveStatus('saved');
+        if (nextActive) {
+          await loadSketch(nextActive.id);
+        } else {
+          await createNewSketch(null);
+        }
+        showToast('Workspace restored from backup');
+        return;
+      }
+
+      // Merge Mode: Remap all IDs to prevent collisions while preserving hierarchy
+      const idMap = new Map();
+      backupData.nodes.forEach(n => idMap.set(n.id, uid()));
+
+      const nodeIdSet = new Set(backupData.nodes.map(n => n.id));
+      const targetRootParent = state.selectedFolderId || null;
+      let firstImportedSketchId = null;
+
+      for (const orig of backupData.nodes) {
+        const newId = idMap.get(orig.id);
+        // If orig.parentId is inside the backup bundle, remap it; otherwise attach to targetRootParent
+        const newParentId = (orig.parentId && nodeIdSet.has(orig.parentId))
+          ? idMap.get(orig.parentId)
+          : targetRootParent;
+
+        const clonedNode = {
+          ...orig,
+          id: newId,
+          parentId: newParentId,
+          createdAt: Date.now(),
+        };
+
+        await db.putNode(clonedNode);
+        state.nodes.push(clonedNode);
+
+        if (clonedNode.type === 'sketch') {
+          if (!firstImportedSketchId) firstImportedSketchId = newId;
+          const strokes = Array.isArray(backupData.sketches[orig.id]) ? backupData.sketches[orig.id] : [];
+          await db.putSketchData(newId, strokes);
+        }
+      }
+
+      if (targetRootParent) {
+        const folder = state.nodes.find(n => n.id === targetRootParent);
+        if (folder) {
+          folder.expanded = true;
+          await db.putNode(folder);
+        }
+      }
+
+      setSaveStatus('saved');
+      if (firstImportedSketchId) {
+        await loadSketch(firstImportedSketchId);
+      } else {
+        renderTree();
+      }
+      showToast(`Imported ${backupData.nodes.length} item(s)`);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 11C. MULTI-FORMAT EXPORT ENGINE (SVG, PNG, JPG, WEBP)
+    // ----------------------------------------------------------------------------
+    const exportState = {
+      sketchId: null,
+      sketchName: 'Sketch',
+      strokes: [],
+      format: 'svg', // 'svg' | 'png' | 'jpg' | 'webp'
+      bounds: 'fit', // 'fit' | 'viewport'
+      bg: 'white', // 'white' | 'transparent'
+      padding: 48,
+      scale: 2,
+      quality: 0.92,
+    };
+
+    function computeExportRect() {
+      if (exportState.bounds === 'viewport') {
+        const topLeft = screenToWorld(0, 0);
+        const bottomRight = screenToWorld(viewportWidth, viewportHeight);
+        return {
+          minX: topLeft.x,
+          minY: topLeft.y,
+          width: Math.max(10, bottomRight.x - topLeft.x),
+          height: Math.max(10, bottomRight.y - topLeft.y),
+        };
+      }
+
+      const bbox = getStrokesBoundingBox(exportState.strokes);
+      const pad = exportState.padding;
+      if (!bbox) {
+        return {
+          minX: -400,
+          minY: -300,
+          width: 800,
+          height: 600,
+        };
+      }
+      return {
+        minX: bbox.minX - pad,
+        minY: bbox.minY - pad,
+        width: Math.max(10, bbox.width + pad * 2),
+        height: Math.max(10, bbox.height + pad * 2),
+      };
+    }
+
+    /**
+     * Converts a stroke object into crisp SVG markup (<path> or <circle>)
+     * matching the exact variable-width ribbon geometry rendered on the canvas.
+     */
+    function strokeToSVGElement(stroke) {
+      const pts = stroke.points;
+      if (!pts || pts.length === 0) return '';
+      const opacity = stroke.opacity ?? 1;
+      const color = stroke.color || '#0f172a';
+      const fmt = (n) => Number(n.toFixed(2));
+
+      if (stroke.tool === 'highlighter') {
+        let d = `M ${fmt(pts[0].x)} ${fmt(pts[0].y)}`;
+        for (let i = 1; i < pts.length; i++) {
+          const prev = pts[i - 1];
+          const curr = pts[i];
+          const midX = (prev.x + curr.x) / 2;
+          const midY = (prev.y + curr.y) / 2;
+          d += ` Q ${fmt(prev.x)} ${fmt(prev.y)} ${fmt(midX)} ${fmt(midY)}`;
+        }
+        const last = pts[pts.length - 1];
+        d += ` L ${fmt(last.x)} ${fmt(last.y)}`;
+        return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${fmt(stroke.size)}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="${fmt(opacity)}" style="mix-blend-mode:multiply;" />`;
+      }
+
+      if (pts.length === 1) {
+        const r = computePointRadius(stroke, 0, 1);
+        return `<circle cx="${fmt(pts[0].x)}" cy="${fmt(pts[0].y)}" r="${fmt(r)}" fill="${color}" fill-opacity="${fmt(opacity)}" />`;
+      }
+
+      // Interpolate smoothed centerline points identically to drawStroke()
+      const smoothPts = [{ x: pts[0].x, y: pts[0].y, p: pts[0].p }];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const curr = pts[i];
+        const next = pts[i + 1];
+        smoothPts.push({ x: curr.x, y: curr.y, p: curr.p });
+        smoothPts.push({
+          x: (curr.x + next.x) * 0.5,
+          y: (curr.y + next.y) * 0.5,
+          p: ((curr.p ?? 0.5) + (next.p ?? 0.5)) * 0.5
+        });
+      }
+      const last = pts[pts.length - 1];
+      smoothPts.push({ x: last.x, y: last.y, p: last.p });
+
+      const total = smoothPts.length;
+      const leftSide = [];
+      const rightSide = [];
+
+      for (let i = 0; i < total; i++) {
+        const curr = smoothPts[i];
+        const prev = smoothPts[Math.max(0, i - 1)];
+        const next = smoothPts[Math.min(total - 1, i + 1)];
+
+        let dx = next.x - prev.x;
+        let dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.0001) {
+          dx = 1;
+          dy = 0;
+        } else {
+          dx /= len;
+          dy /= len;
+        }
+
+        const nx = -dy;
+        const ny = dx;
+        const r = computePointRadius({ ...stroke, points: smoothPts }, i, total);
+
+        leftSide.push({ x: curr.x + nx * r, y: curr.y + ny * r });
+        rightSide.push({ x: curr.x - nx * r, y: curr.y - ny * r });
+      }
+
+      let d = `M ${fmt(leftSide[0].x)} ${fmt(leftSide[0].y)}`;
+      for (let i = 1; i < total; i++) {
+        d += ` L ${fmt(leftSide[i].x)} ${fmt(leftSide[i].y)}`;
+      }
+      for (let i = total - 1; i >= 0; i--) {
+        d += ` L ${fmt(rightSide[i].x)} ${fmt(rightSide[i].y)}`;
+      }
+      d += ' Z';
+
+      const rStart = computePointRadius({ ...stroke, points: smoothPts }, 0, total);
+      const rEnd = computePointRadius({ ...stroke, points: smoothPts }, total - 1, total);
+
+      return `<g fill="${color}" fill-opacity="${fmt(opacity)}">` +
+        `<path d="${d}" />` +
+        `<circle cx="${fmt(smoothPts[0].x)}" cy="${fmt(smoothPts[0].y)}" r="${fmt(rStart)}" />` +
+        `<circle cx="${fmt(smoothPts[total - 1].x)}" cy="${fmt(smoothPts[total - 1].y)}" r="${fmt(rEnd)}" />` +
+        `</g>`;
+    }
+
+    function generateSVGString(rect) {
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      const bgRect = exportState.bg === 'white'
+        ? `<rect x="${rect.minX.toFixed(2)}" y="${rect.minY.toFixed(2)}" width="${rect.width.toFixed(2)}" height="${rect.height.toFixed(2)}" fill="#ffffff" />`
+        : '';
+
+      const paths = exportState.strokes.map(strokeToSVGElement).join('\n  ');
+
+      return `<?xml version="1.0" encoding="UTF-8"?>\n` +
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rect.minX.toFixed(2)} ${rect.minY.toFixed(2)} ${rect.width.toFixed(2)} ${rect.height.toFixed(2)}" width="${w}" height="${h}">\n` +
+        `  ${bgRect}\n` +
+        `  ${paths}\n` +
+        `</svg>`;
+    }
+
+    function renderRasterCanvas(rect, scale) {
+      const outW = Math.max(1, Math.round(rect.width * scale));
+      const outH = Math.max(1, Math.round(rect.height * scale));
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = outW;
+      offCanvas.height = outH;
+      const offCtx = offCanvas.getContext('2d');
+
+      if (exportState.bg === 'white' || exportState.format === 'jpg') {
+        offCtx.fillStyle = '#ffffff';
+        offCtx.fillRect(0, 0, outW, outH);
+      }
+
+      offCtx.save();
+      offCtx.scale(scale, scale);
+      offCtx.translate(-rect.minX, -rect.minY);
+      for (const stroke of exportState.strokes) {
+        drawStroke(offCtx, stroke);
+      }
+      offCtx.restore();
+      return offCanvas;
+    }
+
+    function refreshExportModalPreview() {
+      const rect = computeExportRect();
+      const isSVG = exportState.format === 'svg';
+      const isJPG = exportState.format === 'jpg';
+      const isWEBP = exportState.format === 'webp';
+
+      // Enforce Solid White for JPG (no alpha channel support)
+      const btnTransparent = document.getElementById('btn-bg-transparent');
+      if (isJPG) {
+        exportState.bg = 'white';
+        btnTransparent.classList.add('opacity-40', 'pointer-events-none');
+      } else {
+        btnTransparent.classList.remove('opacity-40', 'pointer-events-none');
+      }
+
+      // Sync Background buttons UI
+      document.querySelectorAll('.export-bg-btn').forEach(btn => {
+        const active = btn.dataset.bg === exportState.bg;
+        btn.className = active
+          ? 'export-bg-btn active py-2 px-2.5 rounded-xl border font-semibold text-center transition bg-indigo-50 text-indigo-700 border-indigo-200'
+          : 'export-bg-btn py-2 px-2.5 rounded-xl border font-medium text-center transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+      });
+
+      // Toggle Scale & Padding & Quality controls visibility
+      const scaleWrap = document.getElementById('export-scale-wrap');
+      const padWrap = document.getElementById('export-padding-wrap');
+      const qualWrap = document.getElementById('export-quality-wrap');
+
+      if (isSVG) {
+        scaleWrap.classList.add('opacity-45', 'pointer-events-none');
+      } else {
+        scaleWrap.classList.remove('opacity-45', 'pointer-events-none');
+      }
+
+      if (exportState.bounds === 'viewport') {
+        padWrap.classList.add('opacity-45', 'pointer-events-none');
+      } else {
+        padWrap.classList.remove('opacity-45', 'pointer-events-none');
+      }
+
+      if (isJPG || isWEBP) {
+        qualWrap.classList.remove('hidden');
+      } else {
+        qualWrap.classList.add('hidden');
+      }
+
+      // Update dimension readout & format hint
+      const mult = isSVG ? 1 : exportState.scale;
+      const pxW = Math.round(rect.width * mult);
+      const pxH = Math.round(rect.height * mult);
+      document.getElementById('export-dimensions-badge').textContent = `${pxW} × ${pxH} px`;
+
+      const hints = {
+        svg: 'Scalable Vector Graphics (Infinite Resolution)',
+        png: 'Lossless Raster Image (Supports Transparency)',
+        jpg: 'Compact Raster Image (White Background)',
+        webp: 'Modern Web Raster Image (High Efficiency)',
+      };
+      document.getElementById('export-format-hint').textContent = hints[exportState.format];
+      document.getElementById('btn-download-export-label').textContent = `Download ${exportState.format.toUpperCase()}`;
+
+      // Generate live preview thumbnail
+      const previewImg = document.getElementById('export-preview-img');
+      if (isSVG) {
+        const svgStr = generateSVGString(rect);
+        const encoded = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+        previewImg.src = encoded;
+      } else {
+        // Render capped preview resolution for instant UI responsiveness
+        const maxPreviewDim = 720;
+        const previewScale = Math.min(1, maxPreviewDim / Math.max(rect.width, rect.height));
+        const previewCanvas = renderRasterCanvas(rect, previewScale);
+        const mime = isJPG ? 'image/jpeg' : isWEBP ? 'image/webp' : 'image/png';
+        previewImg.src = previewCanvas.toDataURL(mime, exportState.quality);
+      }
+    }
+
+    async function openExportModalForSketch(sketchId = state.activeSketchId) {
+      const targetId = sketchId || state.activeSketchId;
+      const node = state.nodes.find(n => n.id === targetId);
+      const strokes = targetId === state.activeSketchId
+        ? state.strokes
+        : await db.getSketchData(targetId);
+
+      exportState.sketchId = targetId;
+      exportState.sketchName = node ? node.name : 'Sketch';
+      exportState.strokes = Array.isArray(strokes) ? strokes : [];
+
+      document.getElementById('export-sketch-subtitle').textContent = exportState.sketchName;
+      document.getElementById('export-stroke-count').textContent = `${exportState.strokes.length} stroke${exportState.strokes.length === 1 ? '' : 's'}`;
+
+      // Disable "Current View" if exporting an inactive background sketch
+      const vpBtn = document.querySelector('.export-bounds-btn[data-bounds="viewport"]');
+      if (targetId !== state.activeSketchId) {
+        exportState.bounds = 'fit';
+        vpBtn.classList.add('opacity-40', 'pointer-events-none');
+      } else {
+        vpBtn.classList.remove('opacity-40', 'pointer-events-none');
+      }
+
+      document.querySelectorAll('.export-bounds-btn').forEach(btn => {
+        const active = btn.dataset.bounds === exportState.bounds;
+        btn.className = active
+          ? 'export-bounds-btn active py-2 px-2.5 rounded-xl border font-semibold text-center transition bg-indigo-50 text-indigo-700 border-indigo-200'
+          : 'export-bounds-btn py-2 px-2.5 rounded-xl border font-medium text-center transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+      });
+
+      const overlay = document.getElementById('export-modal-overlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      refreshExportModalPreview();
+    }
+
+    function executeExportDownload() {
+      const rect = computeExportRect();
+      const safeName = sanitizeFilename(exportState.sketchName);
+      const fmt = exportState.format;
+
+      if (fmt === 'svg') {
+        const svgStr = generateSVGString(rect);
+        const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        triggerDownloadBlob(blob, `${safeName}.svg`);
+        showToast(`Exported ${safeName}.svg`);
+        return;
+      }
+
+      const outCanvas = renderRasterCanvas(rect, exportState.scale);
+      const mimeMap = {
+        png: 'image/png',
+        jpg: 'image/jpeg',
+        webp: 'image/webp',
+      };
+      outCanvas.toBlob((blob) => {
+        if (!blob) {
+          showToast('Export failed');
+          return;
+        }
+        triggerDownloadBlob(blob, `${safeName}.${fmt}`);
+        showToast(`Exported ${safeName}.${fmt}`);
+      }, mimeMap[fmt], exportState.quality);
+    }
+
+    function bindUIEvents() {
+      // Sidebar toggle (Mobile & Desktop)
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+
+      window.closeMobileSidebar = () => {
+        sidebar.classList.add('-translate-x-full', 'lg:hidden');
+        backdrop.classList.add('hidden');
+      };
+
+      const openSidebar = () => {
+        sidebar.classList.remove('-translate-x-full', 'lg:hidden');
+        if (window.innerWidth < 1024) {
+          backdrop.classList.remove('hidden');
+        }
+      };
+
+      document.getElementById('btn-close-sidebar').addEventListener('click', closeMobileSidebar);
+      document.getElementById('btn-open-sidebar').addEventListener('click', () => {
+        if (sidebar.classList.contains('-translate-x-full') || sidebar.classList.contains('lg:hidden')) {
+          openSidebar();
+        } else {
+          closeMobileSidebar();
+        }
+      });
+      backdrop.addEventListener('click', closeMobileSidebar);
+
+      // Start collapsed on small mobile screens for full canvas view
+      if (window.innerWidth < 1024) {
+        sidebar.classList.add('-translate-x-full');
+      }
+
+      // Tree CRUD buttons
+      document.getElementById('btn-new-sketch').addEventListener('click', () => createNewSketch());
+      document.getElementById('btn-new-folder').addEventListener('click', () => createNewFolder());
+      document.getElementById('btn-rename-active').addEventListener('click', () => {
+        const active = state.nodes.find(n => n.id === state.activeSketchId);
+        if (active) promptRenameNode(active);
+      });
+
+      // Raw JSON Backup & Restore Controls
+      document.getElementById('btn-backup-workspace').addEventListener('click', exportWorkspaceRawBackup);
+      document.getElementById('btn-backup-active-sketch').addEventListener('click', () => {
+        if (state.activeSketchId) exportNodeRawBackup(state.activeSketchId);
+      });
+      const restoreInput = document.getElementById('restore-file-input');
+      document.getElementById('btn-restore-workspace').addEventListener('click', () => {
+        restoreInput.value = '';
+        restoreInput.click();
+      });
+      restoreInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleRestoreFileSelected(e.target.files[0]);
+        }
+      });
+
+      // Export Sketch Modal Controls
+      const exportOverlay = document.getElementById('export-modal-overlay');
+      const closeExportModal = () => {
+        exportOverlay.classList.add('hidden');
+        exportOverlay.classList.remove('flex');
+      };
+      document.getElementById('btn-open-export').addEventListener('click', () => openExportModalForSketch());
+      document.getElementById('export-modal-close').addEventListener('click', closeExportModal);
+      document.getElementById('export-modal-cancel').addEventListener('click', closeExportModal);
+      exportOverlay.addEventListener('click', (e) => {
+        if (e.target === exportOverlay) closeExportModal();
+      });
+
+      document.querySelectorAll('.export-fmt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          exportState.format = btn.dataset.format;
+          document.querySelectorAll('.export-fmt-btn').forEach(b => {
+            const isSel = b === btn;
+            b.className = isSel
+              ? 'export-fmt-btn active py-2 px-2 rounded-xl border font-bold text-center transition bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+              : 'export-fmt-btn py-2 px-2 rounded-xl border font-semibold text-center transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+          });
+          refreshExportModalPreview();
+        });
+      });
+
+      document.querySelectorAll('.export-bounds-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          exportState.bounds = btn.dataset.bounds;
+          document.querySelectorAll('.export-bounds-btn').forEach(b => {
+            const isSel = b === btn;
+            b.className = isSel
+              ? 'export-bounds-btn active py-2 px-2.5 rounded-xl border font-semibold text-center transition bg-indigo-50 text-indigo-700 border-indigo-200'
+              : 'export-bounds-btn py-2 px-2.5 rounded-xl border font-medium text-center transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+          });
+          refreshExportModalPreview();
+        });
+      });
+
+      document.querySelectorAll('.export-bg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          exportState.bg = btn.dataset.bg;
+          refreshExportModalPreview();
+        });
+      });
+
+      document.getElementById('export-padding').addEventListener('change', (e) => {
+        exportState.padding = parseInt(e.target.value, 10);
+        refreshExportModalPreview();
+      });
+
+      document.getElementById('export-scale').addEventListener('change', (e) => {
+        exportState.scale = parseInt(e.target.value, 10);
+        refreshExportModalPreview();
+      });
+
+      document.getElementById('export-quality').addEventListener('input', (e) => {
+        const pct = parseInt(e.target.value, 10);
+        exportState.quality = pct / 100;
+        document.getElementById('export-quality-val').textContent = `${pct}%`;
+        refreshExportModalPreview();
+      });
+
+      document.getElementById('btn-export-raw-from-modal').addEventListener('click', async () => {
+        if (exportState.sketchId) {
+          await exportNodeRawBackup(exportState.sketchId);
+        }
+      });
+
+      document.getElementById('btn-download-export').addEventListener('click', () => {
+        executeExportDownload();
+        closeExportModal();
+      });
+
+      // Tree Root Dropzone (moving items back to root)
+      const rootDrop = document.getElementById('tree-root-dropzone');
+      rootDrop.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        rootDrop.classList.add('drop-target-active');
+      });
+      rootDrop.addEventListener('dragleave', () => {
+        rootDrop.classList.remove('drop-target-active');
+      });
+      rootDrop.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        rootDrop.classList.remove('drop-target-active');
+        const draggedId = e.dataTransfer.getData('text/plain');
+        if (draggedId) {
+          await moveNodeToFolder(draggedId, null);
+        }
+      });
+
+      // Touch Draw / Palm Rejection Toggle
+      document.getElementById('toggle-touch-draw').addEventListener('change', (e) => {
+        state.allowTouchDraw = e.target.checked;
+        showToast(state.allowTouchDraw ? 'Finger drawing enabled' : 'Stylus-only mode (1-finger pans)');
+      });
+
+      // Tool buttons
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectTool(btn.dataset.tool));
+      });
+
+      // Config drawer toggle
+      document.getElementById('btn-toggle-config').addEventListener('click', () => {
+        const cfg = document.getElementById('tool-config-bar');
+        cfg.classList.toggle('hidden');
+      });
+
+      // Color Swatches & Picker
+      document.querySelectorAll('.color-swatch').forEach(btn => {
+        btn.addEventListener('click', () => setBrushColor(btn.dataset.color));
+      });
+      document.getElementById('custom-color-picker').addEventListener('input', (e) => {
+        setBrushColor(e.target.value);
+      });
+
+      // Sliders: Size, Taper, Opacity
+      const sizeSlider = document.getElementById('slider-size');
+      sizeSlider.addEventListener('input', (e) => {
+        state.size = parseFloat(e.target.value);
+        document.getElementById('val-size').textContent = `${state.size}px`;
+        const dotSize = Math.min(20, Math.max(3, state.size * 0.65));
+        const dot = document.getElementById('size-preview-dot');
+        dot.style.width = `${dotSize}px`;
+        dot.style.height = `${dotSize}px`;
+      });
+
+      const taperSlider = document.getElementById('slider-taper');
+      taperSlider.addEventListener('input', (e) => {
+        state.taper = parseInt(e.target.value, 10);
+        document.getElementById('val-taper').textContent = `${state.taper}%`;
+      });
+
+      const opacitySlider = document.getElementById('slider-opacity');
+      opacitySlider.addEventListener('input', (e) => {
+        state.opacity = parseInt(e.target.value, 10);
+        document.getElementById('val-opacity').textContent = `${state.opacity}%`;
+      });
+
+      // Undo / Redo / Grid Toggle
+      document.getElementById('btn-undo').addEventListener('click', undo);
+      document.getElementById('btn-redo').addEventListener('click', redo);
+      document.getElementById('btn-toggle-grid').addEventListener('click', (e) => {
+        state.showGrid = !state.showGrid;
+        const btn = e.currentTarget;
+        if (state.showGrid) {
+          btn.classList.add('text-indigo-600', 'bg-indigo-50');
+          btn.classList.remove('text-slate-500');
+        } else {
+          btn.classList.remove('text-indigo-600', 'bg-indigo-50');
+          btn.classList.add('text-slate-500');
+        }
+        requestRender();
+      });
+
+      // Selection Contextual Actions
+      document.getElementById('btn-delete-selection').addEventListener('click', deleteSelectedStrokes);
+      document.getElementById('btn-duplicate-selection').addEventListener('click', duplicateSelectedStrokes);
+
+      // Zoom HUD Controls
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        setZoomAtPoint(state.camera.zoom * 1.25, viewportWidth / 2, viewportHeight / 2);
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        setZoomAtPoint(state.camera.zoom / 1.25, viewportWidth / 2, viewportHeight / 2);
+      });
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+        setZoomAtPoint(1, viewportWidth / 2, viewportHeight / 2);
+      });
+      document.getElementById('btn-zoom-fit').addEventListener('click', () => {
+        zoomToFit(true);
+      });
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        // Ignore shortcuts when typing inside inputs/modals
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+        if (e.code === 'Space' && !state.spacePressed) {
+          e.preventDefault();
+          state.spacePressed = true;
+          updateCanvasCursor();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redo();
+          else undo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redo();
+        } else if (e.key === 'Backspace' || e.key === 'Delete') {
+          if (state.selectedStrokeIds.size > 0) {
+            e.preventDefault();
+            deleteSelectedStrokes();
+          }
+        } else if (e.key.toLowerCase() === 'p') {
+          selectTool('pen');
+        } else if (e.key.toLowerCase() === 'm') {
+          selectTool('highlighter');
+        } else if (e.key.toLowerCase() === 'v') {
+          selectTool('select');
+        } else if (e.key.toLowerCase() === 'e') {
+          selectTool('eraser');
+        } else if (e.key.toLowerCase() === 'h') {
+          selectTool('hand');
+        } else if (e.key === '0' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          zoomToFit(true);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          state.spacePressed = false;
+          updateCanvasCursor();
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 13. BOOTSTRAP APPLICATION
+    // ----------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        resizeCanvas();
+        bindUIEvents();
+
+        await db.open();
+        await seedStarterDataIfEmpty();
+
+        const savedActiveId = await db.getMeta('activeSketchId');
+        const initialSketch = state.nodes.find(n => n.id === savedActiveId && n.type === 'sketch')
+          || state.nodes.find(n => n.type === 'sketch');
+
+        if (initialSketch) {
+          await loadSketch(initialSketch.id);
+        } else {
+          await createNewSketch(null);
+        }
+      } catch (err) {
+        console.error('Initialization error:', err);
+        showToast('Storage warning: running in memory mode');
+      }
+    });
+  </script>
+</body>
+</html>
